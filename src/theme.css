@@ -1,5 +1,5 @@
 /* =====================================================================
-   The Rank of Us · desert futurism
+   Rank by Dawn · desert futurism
    Night canvas, one copper accent, sand for labels, moon white for text.
    Loaded after app-custom.css (layout) and replaces Bulma's base styles.
    ===================================================================== */
@@ -188,6 +188,8 @@ strong, b { font-weight: 700; }
 .badge { font-family: var(--font-mono); font-weight: 600; font-size: .66em; letter-spacing: .06em; border-radius: 6px; padding: 3px 7px; }
 .badge-rank { background: var(--moon); color: var(--night); }
 .badge-aaa { background: var(--sand); color: var(--night); }
+.badge-indie { background: rgba(14,14,18,.85); color: var(--sand); border: 1px solid var(--sand); }
+.tier-seg button { padding: 6px 12px; }
 .badge-sale { background: var(--copper); color: #160A05; }
 .badge-free { background: var(--great); color: #06140d; }
 .badge-gp { background: #107c10; color: #fff; }
@@ -361,3 +363,47 @@ strong, b { font-weight: 700; }
   .logo-mark .lm-band, .hero-dunes svg, .hero-card, .score-badge { animation: none !important; }
 }
 .hero-controls button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* ---------- search-only games (not rated yet) ---------- */
+.more-games { margin: 40px 0 24px; padding-top: 28px; border-top: 1px solid var(--line); }
+.more-games-head h2 { font-family: var(--font-display); font-size: 1.25rem; color: var(--moon); margin: 0 0 6px; }
+.more-games-head p { color: var(--soft); font-size: .92rem; margin: 0 0 18px; max-width: 70ch; }
+.more-games-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 14px; }
+.lite-card { display: flex; flex-direction: column; gap: 4px; text-align: left; background: #111115; border: 1px solid var(--line); border-radius: var(--r-m); padding: 8px; color: var(--text); cursor: pointer; font: inherit; transition: border-color .25s, transform .35s var(--ease); }
+.lite-card:hover, .lite-card:focus-visible { border-color: var(--sand); transform: translateY(-2px); }
+.lite-card-img { display: block; aspect-ratio: 3 / 4; border-radius: calc(var(--r-m) - 4px); overflow: hidden; background: linear-gradient(160deg, #1C1B36, #0A0A0D); }
+.lite-card-img img { width: 100%; height: 100%; object-fit: cover; filter: saturate(.85); }
+.lite-card-name { font-weight: 600; font-size: .88rem; line-height: 1.25; color: var(--moon); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lite-card-meta { font-family: var(--font-mono); font-size: .7rem; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.more-games-more { margin: 18px auto 0; display: block; background: transparent; border: 1px solid var(--line); color: var(--moon); border-radius: 999px; padding: 9px 18px; font: inherit; cursor: pointer; }
+.more-games-more:hover { border-color: var(--sand); }
+.lite-modal .modal-card { max-width: 720px; }
+.lite-body { display: grid; grid-template-columns: 180px 1fr; gap: 22px; align-items: start; }
+.lite-cover { width: 100%; border-radius: var(--r-m); border: 1px solid var(--line); }
+.lite-meta { font-family: var(--font-mono); font-size: .82rem; color: var(--sand); margin: 0 0 12px; }
+.lite-note { color: var(--soft); line-height: 1.55; margin: 0 0 16px; }
+@media (max-width: 560px) {
+  .more-games-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  .lite-body { grid-template-columns: 1fr; }
+  .lite-cover { max-width: 180px; }
+}
+
+/* Community & buzz */
+.community-row { margin: 0 0 14px; }
+.community-row .link-block-title { display: block; margin-bottom: 6px; }
+.creator-list, .news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.creator-list { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); counter-reset: c; }
+.creator-list li { counter-increment: c; display: flex; flex-direction: column; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.creator-list li a::before { content: counter(c) ". "; color: var(--soft); }
+.creator-list small, .news-list small { color: var(--soft); font-size: .82em; }
+.news-list li { display: flex; flex-direction: column; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.news-list li:last-child { border-bottom: 0; }
+.community-note { color: var(--soft); font-size: .8em; margin: 4px 0 0; }
+.yt-note { color: var(--soft); font-size: .8em; margin: 8px 0 0; }
+.yt-note a, .hero-yt-note a { color: inherit; text-decoration: underline; }
+.hero-yt-note { color: var(--moon); opacity: .8; font-size: .72em; max-width: 26ch; line-height: 1.3; }
+.shot-btn { background: none; border: 0; padding: 0; flex: 0 0 auto; cursor: pointer; border-radius: 10px; }
+.shot-btn:focus-visible { outline: 2px solid var(--sand); outline-offset: 2px; }
+.skip-link { position: absolute; left: 12px; top: -48px; z-index: 1000; background: var(--moon); color: var(--night); padding: 8px 14px; border-radius: 8px; font-weight: 600; }
+.skip-link:focus { top: 12px; }
+.site-main:focus { outline: none; }

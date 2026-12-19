@@ -56,7 +56,7 @@ export default function Footer({ meta, onNavigate }) {
           <a href="https://www.cheapshark.com" {...ext}>CheapShark</a> · giveaways by <a href="https://www.gamerpower.com" {...ext}>GamerPower</a>.
         </p>
         <p>
-          {BRAND.name} is an independent project, not affiliated with Sony Interactive Entertainment, Naughty Dog, any publisher or any data source. Trademarks and images
+          {BRAND.name} is an independent project, not affiliated with any publisher or any data source. Trademarks and images
           belong to their owners. No partner pays for or influences scores and rankings.
           {meta?.generatedAt ? ` Data updated ${fmtDateTime(meta.generatedAt)}.` : ''}
         </p>

@@ -8,6 +8,7 @@ import FeaturedPage from './FeaturedPage';
 import RankingsPage from './RankingsPage';
 import FreePage from './FreePage';
 import DocPage, { DOCS } from './DocPage';
+import MoreGames from './MoreGames';
 import { BRAND } from './brand';
 import FilterSortBar from './FilterSortBar';
 import Footer from './Footer';
@@ -204,8 +205,9 @@ function App() {
   return (
     <>
       <AnimatedBg />
+      <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
       <Navbar activeTab={activeTab} setActiveTab={setActiveTab} searchQuery={searchQuery} onSearch={onGlobalSearch} total={games.length} />
-      <main className="site-main">
+      <main className="site-main" id="main" tabIndex={-1}>
         {loading && !DOCS[activeTab] && <div className="status-message"><span className="spinner" /> Loading {meta?.totalGames ? num(meta.totalGames) : ''} games…</div>}
         {error && <div className="status-message is-error">Could not load the catalog ({error}).</div>}
         {DOCS[activeTab] && <DocPage page={activeTab} />}
@@ -251,8 +253,9 @@ function App() {
             <GamesGrid games={visibleGames} onGameClick={openGame} groupByMonth={groupByMonth} />
             {shown < filteredGames.length && <div ref={sentinel} className="status-message small">Loading more games…</div>}
             {filteredGames.length === 0 && (activeTab !== 'search' || deferredSearch) && (
-              <div className="status-message small is-warning">No games found. Try fewer words or another spelling.</div>
+              <div className="status-message small is-warning">No rated games found. Try fewer words or another spelling.</div>
             )}
+            {activeTab === 'search' && shown >= filteredGames.length && <MoreGames query={deferredSearch} />}
           </div>
         )}
       </main>

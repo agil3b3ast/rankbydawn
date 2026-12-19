@@ -21,7 +21,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 100 # free on public repos; the fetch itself stops at TIME_BUDGET_MIN
     permissions:
       contents: write # push the database to the `data` branch (deploy rights stay in the deploy job)
       pages: read # configure-pages reads the Pages settings

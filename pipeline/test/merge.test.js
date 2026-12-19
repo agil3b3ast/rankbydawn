@@ -41,7 +41,7 @@ test('mergeCatalog unifies a game across all sources', () => {
   const fable = games.find((g) => g.id === 'igdb-1');
   assert.deepEqual(fable.metadata.dataSources.sort(), ['gamepass', 'gamestatus', 'igdb', 'rawg', 'steam']);
   assert.equal(fable.price, '$69.99');
-  assert.equal(fable.isAAA, true);
+  assert.equal(fable.tier, 'aaa');
   assert.equal(fable.crack.status, 'unreleased');
   assert.equal(fable.crack.denuvo, true);
   assert.deepEqual(fable.gamePass, ['console']);

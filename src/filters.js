@@ -77,6 +77,7 @@ export function filterGames(games, filter, searchQuery = '') {
     }
     if (filter.platform && !game.platforms.includes(filter.platform)) return false;
     if (filter.genre && !game.genres.includes(filter.genre)) return false;
+    if (filter.tier && game.tier !== filter.tier) return false;
     if (filter.notable && !isNotable(game)) return false;
     if (game.adult && !filter.adult) return false;
     if (filter.gamePass && !(game.gamePass || []).some((l) => l !== 'leavingSoon')) return false;

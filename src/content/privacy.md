@@ -1,4 +1,4 @@
-# Privacy Policy — The Rank of Us
+# Privacy Policy — Rank by Dawn
 
 _Last updated: 19 December 2026_
 
@@ -17,14 +17,14 @@ _Last updated: 19 December 2026_
 | IP address and user-agent when images, cover art, screenshots and trailers load | IGDB (Twitch/Amazon), RAWG, Valve/Steam CDN, GameStatus CDN, Epic Games / Unreal Engine CDN, GamerPower | Show game images and videos hotlinked from their servers | Legitimate interest, Art. 6(1)(f) |
 | IP address when you open a PC game's price panel | CheapShark | Show current prices and price history | Legitimate interest, Art. 6(1)(f) |
 | IP address when you open the "Free games" page | GamerPower | Show current giveaways | Legitimate interest, Art. 6(1)(f) |
-| IP address, and YouTube's own storage on your device, **only after you click play** on a YouTube trailer (before that, the preview image comes from the game's own screenshots, not from YouTube) | Google/YouTube (privacy-enhanced youtube-nocookie.com) | Play the trailer you asked for | Your request (Art. 6(1)(b)/(f)); YouTube's privacy policy applies |
+| IP address and usage data, **only after you click play** on a YouTube trailer (before that, the preview image comes from the game's own screenshots, not from YouTube). After you click, YouTube stores data in your browser (local storage and IndexedDB) and sends usage telemetry to Google | Google/YouTube (privacy-enhanced youtube-nocookie.com) | Play the trailer you asked for | Your consent, given by clicking play after the notice next to the button (Art. 122 Italian Privacy Code / Art. 5(3) ePrivacy; Art. 6(1)(a) GDPR). YouTube's privacy policy applies |
 
 Each of these providers is an independent controller of the data it receives. Their privacy policies apply:
 [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement), [Google/YouTube](https://policies.google.com/privacy), [Valve](https://store.steampowered.com/privacy_agreement/), [Twitch/IGDB](https://www.twitch.tv/p/legal/privacy-notice/), [RAWG](https://rawg.io/privacy_policy), [CheapShark](https://www.cheapshark.com), [GamerPower](https://www.gamerpower.com), [GameStatus](https://gamestatus.info), [Epic Games](https://www.epicgames.com/site/privacypolicy).
 Some of these providers are in the USA; transfers rely on the EU-US Data Privacy Framework where the provider is certified, or on the provider's own safeguards.
 
 ## 4. Data stored on your device
-We store two items in your browser: your "My platforms" preference (e.g. PC, PlayStation) in localStorage, and the list of store names used by the price panel in sessionStorage (deleted when you close the tab). Neither leaves your device or identifies you; both are strictly necessary for features you use, so no consent banner is needed. You can delete it by clearing site data in your browser.
+We set no cookies. We store two items in your browser: your "My platforms" preference (key `gamehub.myPlatforms`, in localStorage, written only when you choose platforms) and the list of store names used by the price panel (key `cs-stores`, in sessionStorage, deleted when you close the tab). Neither leaves your device or identifies you; both are strictly necessary for features you use, so no consent banner is needed. You can delete them by clearing site data in your browser.
 
 ## 5. Links to stores and affiliate links
 When you click a link to a store or to a price-comparison site (some are affiliate links, see the Affiliate disclosure), you leave our site. That site may set its own cookies, including affiliate cookies that record that you came from us. This happens on their site, under their privacy policy, not ours.

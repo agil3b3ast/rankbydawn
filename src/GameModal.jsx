@@ -6,6 +6,7 @@ import { releaseLabel, fmtDate, fmtDateTime, num, yearOf, scoreWords } from './f
 import { MetricsPanel, CrackPanel } from './MetricsPanel';
 import { ScoreBadge } from './Badges';
 import LiveDeals from './LiveDeals';
+import Community from './Community';
 import { keyShopLinks } from './monetization';
 import { fmtEur } from './filters';
 import { BRAND } from './brand';
@@ -68,12 +69,16 @@ function Screenshots({ screenshots }) {
       <h2>Screenshots</h2>
       <div className="screenshot-strip">
         {screenshots.map((src, i) => (
-          <img key={src} src={thumbOf(src)} alt={`Screenshot ${i + 1}`} loading="lazy" decoding="async" onClick={() => setSelected(i)} onError={(e) => (e.currentTarget.style.display = 'none')} />
+          <button key={src} type="button" className="shot-btn" onClick={() => setSelected(i)} aria-label={`Open screenshot ${i + 1}`}>
+            <img src={thumbOf(src)} alt="" loading="lazy" decoding="async" onError={(e) => (e.currentTarget.parentElement.style.display = 'none')} />
+          </button>
         ))}
       </div>
       {selected !== null && (
         <div
           className="lightbox"
+          role="dialog"
+          aria-label={`Screenshot ${selected + 1} of ${screenshots.length}`}
           onClick={() => setSelected(null)}
           onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
           onTouchEnd={(e) => {
@@ -152,6 +157,7 @@ function Videos({ videos, posters = [] }) {
           </div>
         ))}
       </div>
+      {yt.length > 0 && <p className="yt-note">Videos with ▶ play from YouTube (Google): clicking loads YouTube, which may store data on your device. <a href="#/privacy">Privacy</a></p>}
     </div>
   );
 }
@@ -414,6 +420,7 @@ const GameModal = ({ gameId, indexEntry, open, onClose, byId, onOpen }) => {
                       <p>{about}</p>
                     </div>
                   )}
+                  <Community game={game} />
                   <ReleaseDates dates={game.releaseDates} />
                   {game.dlcs?.length > 0 && (
                     <div className="modal-section">

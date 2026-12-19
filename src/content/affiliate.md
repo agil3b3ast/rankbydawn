@@ -1,4 +1,4 @@
-# Affiliate & Support Disclosure — The Rank of Us
+# Affiliate & Support Disclosure — Rank by Dawn
 
 _Last updated: 19 December 2026_
 
@@ -6,7 +6,7 @@ _Last updated: 19 December 2026_
 > **ADV · Affiliate link** — if you buy through this link we may earn a small commission, at no extra cost to you. It never affects scores or rankings.
 
 ## How the site is funded
-The Rank of Us is free. To cover costs and time, some links to stores and price-comparison sites can be **affiliate links**. {{AFFILIATE_STATUS}}
+Rank by Dawn is free. To cover costs and time, some links to stores and price-comparison sites can be **affiliate links**. {{AFFILIATE_STATUS}}
 
 ## What this does **not** change
 - Scores, rankings, "trending", "free games" and DRM information are calculated automatically from public data. **No one can pay to change them**, and affiliate commissions are not a factor.

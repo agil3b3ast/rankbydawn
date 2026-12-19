@@ -6,7 +6,7 @@ import { fetchJson, rateLimiter, HttpError } from '../lib/http.js';
 import { stripHtml, uniq } from '../lib/util.js';
 
 const limit = rateLimiter(1600);      // store.steampowered.com (~200 req / 5 min)
-const quickLimit = rateLimiter(1000); // api.steampowered.com
+const quickLimit = rateLimiter(700);  // api.steampowered.com (Web API: 100k calls/day; we use ~1-2k)
 const DAY = 86400000;
 
 function normalizeDetails(id, d) {
@@ -114,6 +114,43 @@ export function wentFree(prev, q) {
   return null;
 }
 
+/**
+ * Steam review census for games outside the catalog: which of them players have actually rated.
+ * Stores [reviewCount, percentPositive, dayChecked] per app; unchecked apps first, then the
+ * oldest, each re-checked about monthly.
+ */
+export async function discoverSteamReviews(store, appIds, cfg = {}) {
+  const log = cfg.log || console.log;
+  const deadline = cfg.deadline || Infinity;
+  const max = cfg.max ?? 30000;
+  const census = (store.steamReviews ||= {});
+  const today = Math.floor(Date.now() / DAY);
+  const due = [...new Set(appIds)]
+    .filter((id) => !census[id] || today - census[id][2] >= 30)
+    .sort((a, b) => (census[a]?.[2] ?? -1) - (census[b]?.[2] ?? -1))
+    .slice(0, max);
+  let checked = 0;
+  let rated = 0;
+  for (let i = 0; i < due.length; i += 100) {
+    if (Date.now() > deadline) break;
+    const ids = due.slice(i, i + 100);
+    try {
+      const batch = await fetchQuickBatch(ids);
+      for (const id of ids) {
+        const r = batch[id]?.reviews;
+        census[id] = [r?.total || 0, r?.percent || 0, today];
+        checked++;
+        if ((r?.total || 0) >= 10) rated++;
+      }
+    } catch (err) {
+      log(`Steam census: batch failed: ${err.message}`);
+    }
+  }
+  const total = Object.values(census).filter((r) => r[0] >= 10).length;
+  log(`Steam census: ${checked}/${due.length} apps checked today, ${rated} with 10+ reviews; ${total} rated apps known`);
+  return { status: checked || !due.length ? 'ok' : 'failed', checked, due: due.length, rated: total };
+}
+
 /** How long a Steam record stays fresh, based on how "hot" the game is. */
 function maxAgeMs(releaseIso) {
   if (!releaseIso) return 7 * DAY;
@@ -133,8 +170,9 @@ export async function updateSteam(store, candidates, cfg) {
   const log = cfg.log || console.log;
   const deadline = cfg.deadline || Infinity;
 
-  // 1) quick bulk refresh of reviews/prices for every known app
-  const allIds = [...new Set(candidates.map((c) => c.steamId).filter(Boolean))];
+  // 1) quick bulk refresh of reviews/prices: the core every day, the long tail every third day
+  const day = Math.floor(Date.now() / DAY);
+  const allIds = [...new Set(candidates.filter((c) => !c.tail || !store.steam[c.steamId]?.quick || (c.steamId + day) % 3 === 0).map((c) => c.steamId).filter(Boolean))];
   let quickOk = 0;
   for (let i = 0; i < allIds.length; i += 100) {
     if (Date.now() > deadline) break;

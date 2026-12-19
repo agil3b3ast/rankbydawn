@@ -30,7 +30,7 @@ export function Wordmark() {
     <span className="wordmark">
       <LogoMark size={30} />
       <span className="wordmark-text">
-        <span className="wm-the">The</span> Rank of Us
+        Rank <span className="wm-the">by</span> Dawn
       </span>
       <span className="sr-only">{BRAND.name}</span>
     </span>

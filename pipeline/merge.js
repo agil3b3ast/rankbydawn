@@ -47,6 +47,28 @@ export function orderGenres(igdbGenres = [], rawgGenres = [], themes = []) {
 /** "FromSoftware" and "FromSoftware, Inc." are the same company. */
 const companyKey = (n) =>
   String(n).toLowerCase().replace(/[,.]?\s*\b(inc|ltd|llc|co|corp|corporation|gmbh|s\.?a|s\.?r\.?l|limited|k\.?k|plc)\b\.?/g, '').replace(/[^a-z0-9]/g, '');
+// Publishers whose games are big-budget productions (first parties and the major third parties).
+const AAA_PUBLISHER = /\b(sony|playstation|nintendo|microsoft|xbox game studios|bethesda|electronic arts|\bea\b|ubisoft|activision|blizzard|take-two|2k\b|rockstar|square enix|capcom|bandai namco|sega|warner bros|wb games|konami|cd projekt|bungie|epic games|riot games|tencent|netease|hoyoverse|mihoyo|krafton|nexon|ncsoft|embracer|plaion|deep silver|koei tecmo|level-5|valve)\b/i;
+// Indie labels and self-publishing developers: a big name is never needed to ship these.
+const INDIE_PUBLISHER = /\b(devolver|annapurna|team17|raw fury|humble (games|bundle)|chucklefish|finji|fellow traveller|tinybuild|curve (games|digital)|kepler|dear villagers|serenity forge|playism|akupara|whitethorn|super rare|aksys|ysbryd|freedom games|hooded horse|no more robots|thunderful|headup|ratalaika|untold tales|armor games|newgrounds|graffiti games|kwalee|neowiz|dangen|8-4)\b/i;
+
+/**
+ * 'aaa' (big-budget), 'indie' (independent) or null (in between / unknown). Big publisher +
+ * real audience = AAA; an "Indie" genre/tag, an indie label, or a small studio publishing its
+ * own game = indie. Hype alone never makes a game AAA (Silksong is indie).
+ */
+export function productionTier({ genres = [], tags = [], developers = [], publishers = [], gsAAA = false, ratingCount = 0, hype = 0, criticCount = 0 }) {
+  const indieTagged = [...genres, ...tags].some((t) => /^indie$/i.test(t));
+  const bigPub = publishers.some((p) => AAA_PUBLISHER.test(p)) || (!publishers.length && developers.some((d) => AAA_PUBLISHER.test(d)));
+  const indieLabel = publishers.some((p) => INDIE_PUBLISHER.test(p));
+  const selfPublished = publishers.length > 0 && publishers.every((p) => developers.some((d) => companyKey(d) === companyKey(p)));
+  if (!indieLabel && !indieTagged && (gsAAA || (bigPub && (ratingCount >= 30 || hype >= 10 || criticCount >= 8)))) return 'aaa';
+  // an old "Indie" tag does not make a big publisher's blockbuster indie (Minecraft)
+  if (!indieLabel && bigPub && (ratingCount >= 1500 || criticCount >= 40)) return 'aaa';
+  if (indieTagged || indieLabel || (selfPublished && !bigPub)) return 'indie';
+  return null;
+}
+
 const uniqCompanies = (list) => {
   const seen = new Set();
   return list.filter((n) => n && !seen.has(companyKey(n)) && seen.add(companyKey(n)));
@@ -64,6 +86,7 @@ const rawgCrop = (url, w = 600, h = 400) =>
 
 const isHttp = (u) => /^https?:\/\//i.test(u || '');
 // links leave the site as https: nearly every site redirects anyway, and mixed links look broken
+const SOCIAL_ORDER = ['Twitch', 'YouTube', 'TikTok', 'Instagram', 'X', 'Bluesky', 'Facebook', 'Reddit', 'Discord'];
 const toHttps = (u) => u.replace(/^http:\/\//i, 'https://');
 const safe = (list) => list.filter((l) => isHttp(l.url)).map((l) => ({ ...l, url: toHttps(l.url) }));
 const priceNumber = (p) => {
@@ -378,9 +401,22 @@ function toUnified(w, steam, quick, steamId, store, now) {
   if (igdb?.gogId && !stores.some((s) => s.name === 'GOG')) stores.push({ name: 'GOG', url: `https://www.gog.com/game/${igdb.slug.replace(/-/g, '_')}` });
   if (w.msId && !stores.some((s) => s.name === 'Xbox Store')) stores.push({ name: 'Xbox Store', url: `https://www.microsoft.com/store/productId/${w.msId}` });
   const websites = [
-    ...(igdb?.websites || []).filter((s) => ['Official site', 'Wikipedia', 'Discord', 'Reddit'].includes(s.label)),
+    ...(igdb?.websites || []).filter((s) => ['Official site', 'Wikipedia'].includes(s.label)),
     ...(rawg?.website && !igdb?.websites?.some((s) => s.label === 'Official site') ? [{ label: 'Official site', url: rawg.website }] : [])
   ];
+  // official social accounts (one per network) and the community buzz the pipeline fetched
+  const socials = [];
+  for (const s of igdb?.websites || [])
+    if (SOCIAL_ORDER.includes(s.label) && !socials.some((x) => x.label === s.label)) socials.push(s);
+  socials.sort((a, b) => SOCIAL_ORDER.indexOf(a.label) - SOCIAL_ORDER.indexOf(b.label));
+  const buzz = igdb && store.social?.[igdb.id];
+  const community = {
+    socials: safe(socials),
+    twitch: buzz?.twitch || null,
+    channels: buzz?.channels || [],
+    news: (buzz?.news || []).filter((n) => isHttp(n[1]) && (!n[3] || !/[^\u0000-\u024F\u2000-\u206F\u20AC\u2122]/.test(n[0]))),
+    at: buzz?.at || null
+  };
   const links = {
     igdb: igdb?.url || null,
     rawg: rawg ? `https://rawg.io/games/${rawg.slug}` : null,
@@ -474,6 +510,7 @@ function toUnified(w, steam, quick, steamId, store, now) {
     videos,
     stores: safe(stores),
     websites: safe(websites),
+    community,
     links: Object.fromEntries(Object.entries(links).map(([k, v]) => [k, isHttp(v) ? toHttps(v) : null])),
     steamId,
     msId: w.msId || null,
@@ -487,7 +524,16 @@ function toUnified(w, steam, quick, steamId, store, now) {
     pricesEur,
     priceEur: bestEur ? { ...bestEur[1], store: bestEur[0] } : null,
     gamePass: w.gamePass ? [...w.gamePass] : [],
-    isAAA: !!gs?.isAAA || hype >= 150,
+    tier: productionTier({
+      genres,
+      tags,
+      developers: uniqCompanies([...(igdb?.developers || []), ...(steam?.developers || []), ...(rawg?.developers || [])]),
+      publishers: uniqCompanies([...(igdb?.publishers || []), ...(steam?.publishers || []), ...(rawg?.publishers || [])]),
+      gsAAA: !!gs?.isAAA,
+      ratingCount: (igdb?.ratingCount || 0) + (rawg?.ratingsCount || 0),
+      hype,
+      criticCount: igdb?.criticCount || 0
+    }),
     crack: crackStatus({ gs, platforms, stores, releaseDate: pcReleaseDate, now, steam, quick, genres }),
     esrb: igdb?.ageRatings?.ESRB || rawg?.esrb || null,
     playtime: rawg?.playtime || null,
@@ -569,7 +615,8 @@ export function toIndexEntry(g) {
   if (g.price) e.price = g.price;
   if (g.discount) e.discount = g.discount;
   if (g.gamePass.length) e.gamePass = g.gamePass;
-  if (g.isAAA) e.isAAA = true;
+  if (g.tier) e.tier = g.tier;
+  if (g.tier === 'aaa') e.isAAA = true;
   if (g.adult) e.adult = true;
   if (g.inEarlyAccess) e.ea = true;
   if (g.remake) e.remake = g.remake;
@@ -590,7 +637,7 @@ export function toIndexEntry(g) {
 // index-entry shape, so the UI never sees the packed form.
 const PACK_KEYS = {
   hype: 'h', popularity: 'po', rankScore: 'rs', conf: 'cf', pop: 'pp', hypeIdx: 'hi', trend: 't', hot: 'ho',
-  chart: 'ch', rank: 'r', crack: 'k', denuvo: 'dv', price: 'pr', discount: 'dc', gamePass: 'gp', isAAA: 'a', adult: 'x', ea: 'ea', remake: 'rm', f2p: 'f', wentFree: 'wf', playing: 'pl', eur: 'e', eurXbox: 'ex', eurCut: 'ec'
+  chart: 'ch', rank: 'r', crack: 'k', denuvo: 'dv', price: 'pr', discount: 'dc', gamePass: 'gp', isAAA: 'a', tier: 'tr', adult: 'x', ea: 'ea', remake: 'rm', f2p: 'f', wentFree: 'wf', playing: 'pl', eur: 'e', eurXbox: 'ex', eurCut: 'ec'
 };
 const PRECISION_CODE = { month: 'm', quarter: 'q', year: 'y', tba: 't' };
 

@@ -22,7 +22,8 @@ const GameCard = ({ game, onClick }) => {
         <div className="card-date">{releaseLabel(game.releaseDate, game.releaseDatePrecision)}</div>
         <div className="card-badges">
           {game.rank && game.rank <= 1000 && <span className="badge badge-rank">#{game.rank}</span>}
-          {game.isAAA && <span className="badge badge-aaa">AAA</span>}
+          {game.tier === 'aaa' && <span className="badge badge-aaa">AAA</span>}
+          {game.tier === 'indie' && <span className="badge badge-indie">Indie</span>}
           {onGamePass && <span className="badge badge-gp">Game Pass</span>}
           {comingToGamePass && <span className="badge badge-gp-soon">Soon on GP</span>}
           {saleOf(game) > 0 && <span className="badge badge-sale">-{saleOf(game)}%</span>}

@@ -30,6 +30,13 @@ export default function FilterSortBar({ platforms, genres, years, onFilter, filt
         <select onChange={(e) => onSort(e.target.value)} value={sort} className="filter-select cyan sort" aria-label="Sort by">
           {sorts.map((k) => <option value={k} key={k}>Sort: {SORTS[k]}</option>)}
         </select>
+        <div className="seg tier-seg" role="group" aria-label="Production">
+          {[['', 'All'], ['aaa', 'AAA'], ['indie', 'Indie']].map(([k, label]) => (
+            <button key={k || 'all'} type="button" className={(filters.tier || '') === k ? 'is-on' : ''} aria-pressed={(filters.tier || '') === k}
+              title={k === 'aaa' ? 'Big-budget games from major publishers' : k === 'indie' ? 'Independent studios and self-published games' : 'All games'}
+              onClick={() => set('tier', k)}>{label}</button>
+          ))}
+        </div>
         <button type="button" className={`filter-more ${open || extra ? 'is-on' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open}>
           More filters{extra ? ` · ${extra}` : ''}
         </button>

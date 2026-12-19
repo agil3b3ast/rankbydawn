@@ -38,3 +38,31 @@ test('giveaways: only https links and images survive', () => {
   assert.equal(g.url, 'https://www.gamerpower.com/x');
   assert.equal(g.image, null);
 });
+
+import { mergeChannels, newsItems } from '../sources/social.js';
+import { productionTier } from '../merge.js';
+
+test('Twitch channels: merged across days, expired after 30, bad logins dropped', () => {
+  const prev = [['old', 'Old', 900, 'en', 100], ['kept', 'Kept', 50, 'it', 125]];
+  const out = mergeChannels(prev, [{ user_login: 'Kept', user_name: 'Kept', viewer_count: 80, language: 'it' }, { user_login: 'bad login!', viewer_count: 9999 }, { user_login: 'new1', user_name: 'New1', viewer_count: 10, language: 'de' }], 140);
+  assert.deepEqual(out.map((c) => [c[0], c[2]]), [['kept', 80], ['new1', 10]]);
+});
+
+test('Steam news: headline, https link and date only', () => {
+  const out = newsItems([
+    { title: ' Patch  1.2 ', url: 'https://store.steampowered.com/news/1', date: 1766000000, feed_type: 1, feedlabel: 'Community Announcements', contents: 'long text' },
+    { title: 'Bad', url: 'javascript:alert(1)', date: 1766000000 },
+    { title: 'Review', url: 'https://example.com/r', date: 1766000000, feed_type: 0, feedlabel: 'PC Gamer' }
+  ]);
+  assert.equal(out.length, 2);
+  assert.deepEqual(out[0].slice(0, 2), ['Patch 1.2', 'https://store.steampowered.com/news/1']);
+  assert.equal(out[0][3], '');
+  assert.equal(out[1][3], 'PC Gamer');
+});
+
+test('production tier: AAA vs indie', () => {
+  assert.equal(productionTier({ genres: ['Action'], tags: [], developers: ['Santa Monica Studio'], publishers: ['Sony Interactive Entertainment'], ratingCount: 500, hype: 0, criticCount: 20 }), 'aaa');
+  assert.equal(productionTier({ genres: ['Platform', 'Indie'], tags: [], developers: ['Team Cherry'], publishers: ['Team Cherry'], ratingCount: 900 }), 'indie');
+  assert.equal(productionTier({ genres: ['Shooter'], tags: [], developers: ['Devolver Studio'], publishers: ['Devolver Digital'], ratingCount: 900 }), 'indie');
+  assert.equal(productionTier({ genres: ['Simulator', 'Indie'], tags: [], developers: ['Mojang'], publishers: ['Microsoft Studios', 'Mojang'], ratingCount: 4000 }), 'aaa');
+});

@@ -35,7 +35,7 @@ const fill = (md) => md.replace(/\{\{(OPERATOR|CONTACT|PUBLIC_CONTACT|AFFILIATE_
 const TITLES = { about: 'How the score works', privacy: 'Privacy', terms: 'Terms', credits: 'Credits', disclosure: 'Affiliate disclosure' };
 
 export default function DocPage({ page }) {
-  const html = useMemo(() => renderMarkdown(fill(DOCS[page] || '').replace(/ — The Rank of Us$/m, '')), [page]);
+  const html = useMemo(() => renderMarkdown(fill(DOCS[page] || '').replace(/ — Rank by Dawn$/m, '')), [page]);
   useEffect(() => {
     document.title = `${TITLES[page] || ''} – ${BRAND.name}`;
     window.scrollTo({ top: 0 });

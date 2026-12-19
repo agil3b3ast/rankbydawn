@@ -1,16 +1,15 @@
-# Terms of Use & Disclaimer — The Rank of Us
+# Terms of Use & Disclaimer — Rank by Dawn
 
 _Last updated: 19 December 2026_
 
 **Operator:** {{OPERATOR}}. Contact: {{CONTACT}}. 
 
 ## 1. What this site is
-The Rank of Us is an independent, free information site about video games: aggregated scores, rankings, release dates, DRM/protection status, prices, deals and giveaways. It does not sell games and is not a store or marketplace. Using the site means you accept these terms.
+Rank by Dawn is an independent, free information site about video games: aggregated scores, rankings, release dates, DRM/protection status, prices, deals and giveaways. It does not sell games and is not a store or marketplace. Using the site means you accept these terms.
 
 ## 2. Not affiliated with anyone
-The Rank of Us is an independent project. It is **not affiliated with, endorsed or sponsored by** any game publisher, developer, platform or store, including Valve/Steam, Microsoft/Xbox, Epic Games, Metacritic, OpenCritic, IGDB/Twitch, RAWG, GameStatus, CheapShark or GamerPower.
+Rank by Dawn is an independent project. It is **not affiliated with, endorsed or sponsored by** any game publisher, developer, platform or store, including Valve/Steam, Microsoft/Xbox, Epic Games, Metacritic, OpenCritic, IGDB/Twitch, RAWG, GameStatus, CheapShark or GamerPower.
 
-**This site is not affiliated with, endorsed by or connected to Sony Interactive Entertainment, Naughty Dog or "The Last of Us"®, which are trademarks of their respective owners.**
 
 All game titles, cover art, screenshots, trailers, logos and trademarks belong to their respective owners and are shown only to identify and discuss the games. If you are a rights holder and want something removed, write to {{CONTACT}}: we will act promptly.
 

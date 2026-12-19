@@ -204,7 +204,10 @@ export default function CinematicHero({ entry, game }) {
           <button type="button" className="hero-cta" onClick={() => { setAsked(true); setPaused(false); }}>{PLAY} Play trailer</button>
         )}
         {youtube && mode !== 'youtube' && (
-          <button type="button" className="hero-cta" onClick={() => setWithSound(true)}>{PLAY} Watch trailer with sound</button>
+          <>
+            <button type="button" className="hero-cta" onClick={() => setWithSound(true)} aria-describedby="yt-note-hero">{PLAY} Watch trailer with sound</button>
+            <span id="yt-note-hero" className="hero-yt-note">Plays from YouTube (Google), which may store data on your device · <a href="#/privacy">Privacy</a></span>
+          </>
         )}
         {mode === 'youtube' && (
           <button type="button" onClick={() => setWithSound(false)} aria-label="Close trailer">✕ Close trailer</button>

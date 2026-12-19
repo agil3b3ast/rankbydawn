@@ -1,4 +1,4 @@
-# Credits & Data Attribution — The Rank of Us
+# Credits & Data Attribution — Rank by Dawn
 
 Placement: a permanent footer on **every page** (static location, not a changelog), plus this page linked from the footer. Links must be plain, followable links (no `nofollow` on Steam/Valve links).
 
@@ -22,4 +22,4 @@ Placement: a permanent footer on **every page** (static location, not a changelo
 | Allkeyshop | "Price comparison by Allkeyshop" + "ADV" if affiliate link. | Buy buttons | affiliate disclosure |
 
 ## Trademark notice (Credits page)
-"The Last of Us" is a trademark of Sony Interactive Entertainment LLC. The Rank of Us is an independent site, not affiliated with or endorsed by Sony Interactive Entertainment or Naughty Dog. All other trademarks, game titles and artwork are the property of their respective owners and are used for identification only.
+Rank by Dawn is an independent site. All trademarks, game titles and artwork are the property of their respective owners and are used for identification only.

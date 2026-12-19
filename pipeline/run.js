@@ -15,9 +15,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadStore, saveStore, STORE_DIR } from './lib/store.js';
-import { updateIgdb } from './sources/igdb.js';
+import { updateIgdb, updateIgdbAll } from './sources/igdb.js';
 import { updateRawg } from './sources/rawg.js';
-import { updateSteam } from './sources/steam.js';
+import { updateSteam, discoverSteamReviews } from './sources/steam.js';
 import { updateGameStatus } from './sources/gamestatus.js';
 import { updateGamePass } from './sources/gamepass.js';
 import { updateMetacritic, slugFromUrl } from './sources/metacritic.js';
@@ -26,6 +26,7 @@ import { updatePopularity } from './sources/popularity.js';
 import { updateFreeGames } from './sources/freegames.js';
 import { updateWikidata } from './sources/wikidata.js';
 import { updateXboxPrices } from './sources/xboxprices.js';
+import { updateSocial } from './sources/social.js';
 import { mergeCatalog, toIndexEntry, packIndex } from './merge.js';
 import { computeMetrics } from './metrics.js';
 import { unixToIso, normTitle } from './lib/util.js';
@@ -78,7 +79,11 @@ function steamCandidates(store) {
     if (!g.steamId) continue;
     const release = g.first ? unixToIso(g.first) : '';
     const soon = g.first ? Math.abs(Date.now() / 1000 - g.first) < 90 * 86400 : false;
-    seen.set(g.steamId, { steamId: g.steamId, releaseDate: release, priority: (g.ratingCount || 0) + (g.hypes || 0) * 10 + (soon ? 500 : 0) });
+    const recent = g.first ? Date.now() / 1000 - g.first < 365 * 86400 : true;
+    // long tail = games only promoted for their Steam reviews, or with few ratings and not recent
+    const tail = !!g.promoted || ((g.ratingCount || 0) < 5 && !(g.hypes > 0) && !recent);
+    const steamVotes = store.steamReviews?.[g.steamId]?.[0] || 0;
+    seen.set(g.steamId, { steamId: g.steamId, releaseDate: release, tail, priority: (g.ratingCount || 0) + (g.hypes || 0) * 10 + (soon ? 500 : 0) + Math.min(steamVotes / 20, 1000) });
   }
   for (const g of Object.values(store.gamestatus)) {
     if (g.steamId && !seen.has(g.steamId))
@@ -156,6 +161,32 @@ function writeFreeGames(games, store) {
   fs.writeFileSync(path.join(SITE_DIR, 'free.json'), JSON.stringify(free));
 }
 
+/**
+ * Every other game IGDB knows, for search only (never in the lists): a names file the browser
+ * loads on the first search, and small shards with cover, platforms and links, loaded per result.
+ */
+const SEARCH_SHARDS = 256;
+function writeSearchExtra(games, store) {
+  const dir = path.join(SITE_DIR, 'search');
+  fs.rmSync(dir, { recursive: true, force: true });
+  const all = store.igdbAll || {};
+  if (!Object.keys(all).length) return;
+  fs.mkdirSync(dir, { recursive: true });
+  const inCatalog = new Set(games.filter((g) => g.id.startsWith('igdb-')).map((g) => Number(g.id.slice(5))));
+  const plat = store.igdbPlatforms || {};
+  const names = [];
+  const shards = Array.from({ length: SEARCH_SHARDS }, () => ({}));
+  for (const [idStr, r] of Object.entries(all)) {
+    const id = Number(idStr);
+    if (inCatalog.has(id) || !r[0]) continue;
+    names.push([id, r[0], r[2] || 0]);
+    shards[id % SEARCH_SHARDS][id] = [r[1], r[4], (r[3] || []).map((p) => plat[p]).filter(Boolean).slice(0, 6), r[5] || 0];
+  }
+  fs.writeFileSync(path.join(dir, 'names.json'), JSON.stringify({ shards: SEARCH_SHARDS, games: names }));
+  shards.forEach((s, i) => fs.writeFileSync(path.join(dir, `${i}.json`), JSON.stringify(s)));
+  log(`Search extra: ${names.length} more games findable by search (${(fs.statSync(path.join(dir, 'names.json')).size / 1048576).toFixed(1)} MB names)`);
+}
+
 function writeSite(games, store) {
   const gamesDir = path.join(SITE_DIR, 'games');
   fs.rmSync(gamesDir, { recursive: true, force: true });
@@ -178,6 +209,7 @@ function writeSite(games, store) {
   fs.writeFileSync(path.join(SITE_DIR, 'index-top.json'), JSON.stringify(packIndex(top)));
 
   writeFreeGames(games, store);
+  writeSearchExtra(games, store);
 
   const bySource = {};
   for (const g of games) for (const s of g.metadata.dataSources) bySource[s] = (bySource[s] || 0) + 1;
@@ -205,12 +237,27 @@ async function main() {
   const store = loadStore();
   log(`Store loaded from ${STORE_DIR}: igdb=${Object.keys(store.igdb).length} rawg=${Object.keys(store.rawg).length} steam=${Object.keys(store.steam).length} gamestatus=${Object.keys(store.gamestatus).length}`);
 
+  const igdbCreds = { clientId: env.IGDB_CLIENT_ID || env.CLIENT_ID, clientSecret: env.IGDB_CLIENT_SECRET || env.CLIENT_SECRET };
+  // 1) every game IGDB knows, in light form (search + finding games rated elsewhere)
+  if (want('igdball') && !args['igdb-max'])
+    await step(store, 'igdball', () => updateIgdbAll(store, { ...igdbCreds, deadline: started + (deadline - started) * 0.12, log }));
+  // 2) aggregator scores (Wikidata) and the Steam review census of games IGDB has no rating for
+  if (want('wikidata')) await step(store, 'wikidata', () => updateWikidata(store, { log }));
+  if (want('steamcensus')) {
+    const unrated = Object.values(store.igdbAll || {}).filter((r) => r[5] && !r[6]).map((r) => r[5]);
+    await step(store, 'steamcensus', () =>
+      discoverSteamReviews(store, unrated, { max: Number(env.STEAM_CENSUS_MAX || 30000), deadline: started + (deadline - started) * 0.22, log })
+    );
+  }
+  // 3) full records for every rated game: IGDB ratings, 10+ Steam reviews, or aggregator scores
   if (want('igdb'))
     await step(store, 'igdb', () =>
       updateIgdb(store, {
-        clientId: env.IGDB_CLIENT_ID || env.CLIENT_ID,
-        clientSecret: env.IGDB_CLIENT_SECRET || env.CLIENT_SECRET,
+        ...igdbCreds,
         max: args['igdb-max'] ? Number(args['igdb-max']) : undefined,
+        extraIds: Object.entries(store.igdbAll || {})
+          .filter(([, r]) => !r[6] && r[4] && ((r[5] && (store.steamReviews?.[r[5]]?.[0] || 0) >= 10) || store.wikidata?.byIgdb?.[r[1]]))
+          .map(([id]) => Number(id)),
         log
       })
     );
@@ -219,7 +266,6 @@ async function main() {
       updatePopularity(store, { clientId: env.IGDB_CLIENT_ID || env.CLIENT_ID, clientSecret: env.IGDB_CLIENT_SECRET || env.CLIENT_SECRET, log })
     );
   if (want('freegames')) await step(store, 'freegames', () => updateFreeGames(store, { log }));
-  if (want('wikidata')) await step(store, 'wikidata', () => updateWikidata(store, { log }));
   if (want('gamepass')) await step(store, 'gamepass', () => updateGamePass(store, { log }));
   if (want('rawg'))
     await step(store, 'rawg', () =>
@@ -263,6 +309,18 @@ async function main() {
       ...Object.values(store.gamepass?.lists || {}).flat()
     ].filter(Boolean);
     await step(store, 'xboxprices', () => updateXboxPrices(store, msIds, { deadline: started + (deadline - started) * 0.8, log }));
+  }
+  // Community buzz (Twitch creators, Steam news) for the games people look at most
+  if (want('social')) {
+    const nowS = Date.now() / 1000;
+    const top = Object.values(store.igdb)
+      .filter((g) => g.first ? g.first < nowS + 30 * 86400 : g.hypes > 0)
+      .map((g) => ({ igdbId: g.id, steamId: g.steamId || null, s: (g.ratingCount || 0) + (g.hypes || 0) * 5 + Math.min((store.steamReviews?.[g.steamId]?.[0] || store.steam?.[g.steamId]?.quick?.reviews?.total || 0) / 50, 2000) + (g.first > nowS - 60 * 86400 ? 300 : 0) }))
+      .sort((a, b) => b.s - a.s)
+      .slice(0, Number(env.SOCIAL_TOP || 2000));
+    await step(store, 'social', () =>
+      updateSocial(store, top, { ...igdbCreds, max: Number(env.SOCIAL_MAX || 400), deadline: started + (deadline - started) * 0.85, log })
+    );
   }
   // Steam last: it is the slowest and stops cleanly at the time budget.
   if (want('steam'))

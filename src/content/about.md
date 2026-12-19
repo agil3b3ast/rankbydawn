@@ -2,7 +2,7 @@
 
 One number per game, built from what critics and players actually said, weighted by how many of them said it. Nobody pays to be ranked, and no partner influences any score or position.
 
-## The Rank of Us score
+## Dawn score
 
 | Part | How it is made |
 |---|---|

@@ -15,7 +15,7 @@ async function getJson(path) {
 // plain entries ({ id, name, releaseDate, rating: { score, ... }, ... }).
 const LONG_KEYS = {
   h: 'hype', po: 'popularity', rs: 'rankScore', cf: 'conf', pp: 'pop', hi: 'hypeIdx', t: 'trend', ho: 'hot',
-  ch: 'chart', r: 'rank', k: 'crack', dv: 'denuvo', pr: 'price', dc: 'discount', gp: 'gamePass', a: 'isAAA', x: 'adult', ea: 'earlyAccess', rm: 'remake', f: 'f2p', wf: 'wentFree', pl: 'playing', e: 'eur', ex: 'eurXbox', ec: 'eurCut'
+  ch: 'chart', r: 'rank', k: 'crack', dv: 'denuvo', pr: 'price', dc: 'discount', gp: 'gamePass', a: 'isAAA', tr: 'tier', x: 'adult', ea: 'earlyAccess', rm: 'remake', f: 'f2p', wf: 'wentFree', pl: 'playing', e: 'eur', ex: 'eurXbox', ec: 'eurCut'
 };
 const PRECISION = { m: 'month', q: 'quarter', y: 'year', t: 'tba' };
 
@@ -100,3 +100,18 @@ export const CRACK_LABELS = {
   unknown: { label: 'No data', short: 'No data', className: 'crack-unknown', hint: 'Not tracked by our sources yet' },
   'n/a': { label: 'No PC version', short: 'Console', className: 'crack-unknown', hint: 'Console-only' }
 };
+
+// Search-only catalogue: every other game IGDB knows (no ratings yet), never shown in lists.
+let searchNames = null;
+export function loadSearchNames() {
+  searchNames ||= getJson('search/names.json').catch((err) => {
+    searchNames = null;
+    throw err;
+  });
+  return searchNames;
+}
+const shardCache = new Map();
+export function loadSearchShard(n) {
+  if (!shardCache.has(n)) shardCache.set(n, getJson(`search/${n}.json`).catch(() => ({})));
+  return shardCache.get(n);
+}

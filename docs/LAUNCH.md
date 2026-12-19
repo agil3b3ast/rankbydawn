@@ -1,4 +1,4 @@
-# Lancio e guadagni — The Rank of Us
+# Lancio e guadagni — Rank by Dawn
 
 Sito: <https://agil3b3ast.github.io/therankofus/> · repository: `agil3b3ast/therankofus` · costo: **0 €**
 
@@ -20,7 +20,7 @@ Indirizzo più corto, facoltativo e gratis: crea l'organizzazione `therankofus` 
 
 | A chi | Perché | Cosa scrivere |
 | --- | --- | --- |
-| IGDB / Twitch (`partner@igdb.com`) | i termini IGDB permettono l'uso commerciale solo con il loro consenso | "Gestisco The Rank of Us (link), catalogo gratuito di videogiochi che usa l'API IGDB con attribuzione. Vorrei aggiungere link affiliati e un pulsante donazioni. Posso farlo? Serve un accordo?" |
+| IGDB / Twitch (`partner@igdb.com`) | i termini IGDB permettono l'uso commerciale solo con il loro consenso | "Gestisco Rank by Dawn (link), catalogo gratuito di videogiochi che usa l'API IGDB con attribuzione. Vorrei aggiungere link affiliati e un pulsante donazioni. Posso farlo? Serve un accordo?" |
 | RAWG (`api@rawg.io`) | il piano gratuito vale fino a 20.000 richieste/mese con link a RAWG; l'uso commerciale va confermato | stessa domanda, indicando circa 600 richieste al giorno |
 
 Finché IGDB non risponde di sì, lascia le variabili del punto 3 vuote: il sito resta senza pubblicità né affiliazioni.
@@ -32,13 +32,13 @@ Poi *Actions → Update catalog & deploy → Run workflow* (togli la spunta "fet
 
 | Ordine | Programma | Variabile | Cosa compare sul sito |
 | --- | --- | --- | --- |
-| 1 | **Ko-fi** (gratis; ko-fi.com → Sign up, collega PayPal o Stripe. **Importante:** i nuovi account partono in modalità "Standard", che trattiene il 5% anche sulle donazioni: nelle impostazioni del piano scegli "Ko-fi Free" (0% sulle donazioni singole). Restano le commissioni PayPal/Stripe, circa 3% + 0,30 €) | `DONATE_URL` = `https://ko-fi.com/<tuo-nome>` | link "Support The Rank of Us" nel footer |
+| 1 | **Ko-fi** (gratis; ko-fi.com → Sign up, collega PayPal o Stripe. **Importante:** i nuovi account partono in modalità "Standard", che trattiene il 5% anche sulle donazioni: nelle impostazioni del piano scegli "Ko-fi Free" (0% sulle donazioni singole). Restano le commissioni PayPal/Stripe, circa 3% + 0,30 €) | `DONATE_URL` = `https://ko-fi.com/<tuo-nome>` | link "Support Rank by Dawn" nel footer |
 | 2 | **Allkeyshop affiliate** (iscrizione su affiliate.allkeyshop.com; accettano blog e siti specializzati, l'approvazione non è garantita. Usa solo il **link** di tracciamento, mai il widget: è uno script di terzi) | `ALLKEYSHOP_TEMPLATE` = il tuo link affiliato con `{q}` al posto del nome del gioco, es. `https://www.allkeyshop.com/blog/products/?search_name={q}&…`. Deve iniziare con `https://www.allkeyshop.com/` e contenere `{q}`, altrimenti il sito lo ignora senza avvisare | il link "Compare key prices" nelle schede dei giochi a pagamento diventa affiliato, con l'etichetta "ADV" |
 | 3 | **Instant Gaming** (referral dal tuo account: prima verifica percentuale e modalità di pagamento, credito sul sito o prelievo) | `INSTANT_GAMING_IGR` = solo il codice dopo `igr=` (lettere, numeri, `-`, `_`), non il link intero | un link "Key price · Instant Gaming" con etichetta "ADV" |
 
 La pagina *Affiliate disclosure* si aggiorna da sola: elenca i programmi e il link donazioni davvero attivi.
 **Dopo** il rebuild apri un gioco a pagamento: accanto a "Compare key prices · Allkeyshop" deve comparire "ADV";
-nel footer deve comparire "Support The Rank of Us". Se non compare, il valore è stato rifiutato: ricontrollane il formato.
+nel footer deve comparire "Support Rank by Dawn". Se non compare, il valore è stato rifiutato: ricontrollane il formato.
 
 Regole già rispettate dal codice e da non cambiare:
 
@@ -67,9 +67,9 @@ programmi diretti dei negozi, sponsorizzazioni etichettate "Sponsored" (da ~100.
 
 ## 5. Rischi aperti
 
-- **Marchio**: "The Rank of Us" ricorda "The Last of Us" (Sony). Rischio legale giudicato medio: il sito non usa
-  immagini o grafica di quel gioco e il footer dice che non è affiliato. Se arriva una diffida, si cambia nome:
-  serve solo modificare `src/brand.js`, `index.html` e il logo.
+- **Marchio**: il nome è "Rank by Dawn" (prima "The Rank of Us", cambiato anche per allontanarsi da "The Last of Us").
+  Prima di investire nel marchio, cerca "Rank by Dawn" su tmdn.org/tmview. Per un nuovo cambio di nome bastano
+  `src/brand.js`, `index.html` e il logo.
 - **Fonti**: se una fonte cambia i termini, il workflow continua con le altre. Metacritic e OpenCritic restano spenti.
 
 ## 6. Ripristino del vecchio stile

@@ -17,7 +17,7 @@ const BASE = 'game_type = (0,4,8,9,10) & version_parent = null & cover != null';
 function scopeClauses(nowSec) {
   const day = 86400;
   return {
-    notable: `total_rating_count >= 5`,
+    rated: `total_rating_count > 0`,
     recent: `first_release_date >= ${nowSec - 730 * day} & first_release_date < ${nowSec} & (total_rating_count > 0 | hypes > 0)`,
     justReleased: `first_release_date >= ${nowSec - 45 * day} & first_release_date < ${nowSec}`,
     upcoming: `first_release_date >= ${nowSec}`,
@@ -43,6 +43,21 @@ const FIELDS = [
 const EXT = { STEAM: 1, GOG: 5, MICROSOFT: 11, EPIC: 26, XBOX_MARKETPLACE: 31, PS_STORE_US: 36, GAMEPASS_CLOUD: 54 };
 // website_types ids worth showing
 const WEBSITE_TYPES = { 1: 'Official site', 3: 'Wikipedia', 13: 'Steam', 16: 'Epic Games Store', 17: 'GOG', 22: 'Xbox Store', 23: 'PlayStation Store', 24: 'Nintendo eShop', 15: 'itch.io', 18: 'Discord', 14: 'Reddit' };
+// official social accounts, recognised by host whatever IGDB's type id says
+const SOCIAL_HOSTS = [
+  [/^(www\.)?twitch\.tv$/, 'Twitch'], [/^(www\.|m\.)?youtube\.com$/, 'YouTube'], [/^(www\.)?instagram\.com$/, 'Instagram'],
+  [/^(www\.)?tiktok\.com$/, 'TikTok'], [/^(www\.)?(twitter|x)\.com$/, 'X'], [/^(www\.|m\.)?facebook\.com$/, 'Facebook'],
+  [/^bsky\.app$/, 'Bluesky'], [/^(www\.|old\.)?reddit\.com$/, 'Reddit'], [/^(www\.)?discord\.(gg|com)$/, 'Discord']
+];
+export function socialLabel(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    return SOCIAL_HOSTS.find(([re]) => re.test(u.hostname))?.[1] || null;
+  } catch {
+    return null;
+  }
+}
 // release_date_statuses: 1 alpha, 2 beta, 3 early access, 4 offline, 5 cancelled, 6 full
 // release, 34 advanced (pre-order) access, 35/36 compatibility / next-gen patches
 const RD_STATUS = { 1: 'Alpha', 2: 'Beta', 3: 'Early access', 34: 'Advanced access' };
@@ -141,8 +156,8 @@ function normalize(g) {
     msIds: uniq([...extUids(EXT.MICROSOFT), ...extUids(EXT.XBOX_MARKETPLACE), ...extUids(EXT.GAMEPASS_CLOUD)]).map((s) => s.toUpperCase()),
     gogId: extUids(EXT.GOG)[0] || null,
     websites: (g.websites || [])
-      .filter((w) => WEBSITE_TYPES[w.type] && w.url)
-      .map((w) => ({ label: WEBSITE_TYPES[w.type], url: w.url })),
+      .filter((w) => w.url && (WEBSITE_TYPES[w.type] || socialLabel(w.url)))
+      .map((w) => ({ label: socialLabel(w.url) || WEBSITE_TYPES[w.type], url: w.url })),
     updatedAt: g.updated_at || null
   };
 }
@@ -162,6 +177,24 @@ export async function updateIgdb(store, cfg) {
   const nowSec = Math.floor(Date.now() / 1000);
   const seen = new Set();
   let requests = 0;
+
+  // games rated elsewhere (Steam reviews, aggregator scores on Wikidata) but not on IGDB
+  const extra = [...new Set(cfg.extraIds || [])].filter((id) => Number.isInteger(id) && id > 0);
+  let promoted = 0;
+  for (let i = 0; i < extra.length && !(cfg.max && seen.size >= cfg.max); i += 500) {
+    const body = `fields ${FIELDS}; where ${BASE} & id = (${extra.slice(i, i + 500).join(',')}); limit 500;`;
+    const rows = await limit(() => fetchJson(`${API}/games`, { method: 'POST', headers, body, timeoutMs: 60000 }));
+    requests++;
+    for (const row of rows) {
+      const rec = normalize(row);
+      rec.seenAt = nowSec;
+      rec.promoted = true;
+      store.igdb[rec.id] = rec;
+      seen.add(rec.id);
+      promoted++;
+    }
+  }
+  if (extra.length) log(`IGDB: ${'promoted'.padEnd(12)} ${promoted} games rated on Steam or by critics`);
 
   for (const [scope, clause] of Object.entries(scopeClauses(nowSec))) {
     let cursor = 0;
@@ -198,6 +231,55 @@ export async function updateIgdb(store, cfg) {
   }
   log(`IGDB: ${seen.size} games refreshed with ${requests} requests, ${pruned} pruned, ${Object.keys(store.igdb).length} in store`);
   return { status: 'ok', refreshed: seen.size, requests, pruned };
+}
+
+const LIGHT_FIELDS = 'name,slug,first_release_date,platforms,cover.image_id,external_games.uid,external_games.external_game_source,total_rating_count';
+
+/**
+ * Light record of EVERY game IGDB knows (main games with a cover, ~285k): enough to find it in
+ * search and to tell which ones are rated elsewhere. Stored as compact arrays:
+ * [name, slug, year, platformIds, coverId, steamAppId, igdbRatingCount].
+ */
+export async function updateIgdbAll(store, cfg) {
+  const log = cfg.log || console.log;
+  if (!cfg.clientId || !cfg.clientSecret) return { status: 'skipped', reason: 'no credentials' };
+  const deadline = cfg.deadline || Infinity;
+  const token = await getToken(cfg.clientId, cfg.clientSecret);
+  const headers = { 'Client-ID': cfg.clientId, Authorization: `Bearer ${token}`, 'Content-Type': 'text/plain' };
+
+  const platRows = await limit(() => fetchJson(`${API}/platforms`, { method: 'POST', headers, body: 'fields id,name,abbreviation; limit 500;' }));
+  store.igdbPlatforms = Object.fromEntries(platRows.map((p) => [p.id, platformLabel(p)]));
+
+  const all = store.igdbAll || {};
+  const seen = new Set();
+  let cursor = 0;
+  let requests = 0;
+  let complete = false;
+  while (Date.now() < deadline) {
+    const body = `fields ${LIGHT_FIELDS}; where ${BASE} & id > ${cursor}; sort id asc; limit 500;`;
+    const rows = await limit(() => fetchJson(`${API}/games`, { method: 'POST', headers, body, timeoutMs: 60000 }));
+    requests++;
+    for (const g of rows) {
+      const steam = (g.external_games || []).find((e) => e.external_game_source === EXT.STEAM && /^\d+$/.test(e.uid || ''));
+      all[g.id] = [
+        g.name || '',
+        g.slug || '',
+        g.first_release_date ? new Date(g.first_release_date * 1000).getUTCFullYear() : 0,
+        (g.platforms || []).filter(Number.isInteger),
+        g.cover?.image_id || '',
+        steam ? Number(steam.uid) : 0,
+        g.total_rating_count || 0
+      ];
+      seen.add(g.id);
+    }
+    if (rows.length < 500) { complete = true; break; }
+    cursor = rows[rows.length - 1].id;
+  }
+  let pruned = 0;
+  if (complete) for (const id of Object.keys(all)) if (!seen.has(Number(id))) { delete all[id]; pruned++; }
+  store.igdbAll = all;
+  log(`IGDB all: ${seen.size} games listed with ${requests} requests${complete ? '' : ' (stopped at the time budget)'}, ${pruned} removed, ${Object.keys(all).length} known`);
+  return { status: complete ? 'ok' : 'partial', listed: seen.size, requests };
 }
 
 export const igdbImage = (imageId, size = 'cover_big') =>
