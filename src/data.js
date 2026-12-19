@@ -75,7 +75,8 @@ export const SOURCE_LABELS = {
   gamestatus: 'GameStatus',
   gamepass: 'Game Pass',
   metacritic: 'Metacritic',
-  opencritic: 'OpenCritic'
+  opencritic: 'OpenCritic',
+  wikidata: 'Wikidata'
 };
 
 export const GAMEPASS_LABELS = {
@@ -94,7 +95,7 @@ export const CRACK_LABELS = {
   protected: { label: 'Denuvo', short: 'Denuvo', className: 'crack-protected', hint: 'Ships with Denuvo anti-tamper' },
   'weak-drm': { label: 'Steam DRM only', short: 'Steam DRM', className: 'crack-weak', hint: 'Only Steam’s own DRM, no third-party protection declared' },
   'drm-free': { label: 'DRM-free', short: 'DRM-free', className: 'crack-drm-free', hint: 'Sold DRM-free on GOG' },
-  online: { label: 'Online / free-to-play', short: 'Online', className: 'crack-online', hint: 'Free-to-play or online-only' },
+  online: { label: 'Free-to-play / online', short: 'F2P', className: 'crack-online', hint: 'Free to play or online-only: no purchase to protect' },
   unreleased: { label: 'Not released', short: 'Soon', className: 'crack-unreleased', hint: 'Not out yet on PC' },
   unknown: { label: 'No data', short: 'No data', className: 'crack-unknown', hint: 'Not tracked by our sources yet' },
   'n/a': { label: 'No PC version', short: 'Console', className: 'crack-unknown', hint: 'Console-only' }

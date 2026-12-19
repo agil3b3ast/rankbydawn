@@ -33,6 +33,8 @@ export function priceOf(g) {
   if (g.price === 'Free' || g.f2p) return 0;
   return g.eur != null ? g.eur / 100 : null;
 }
+/** Discount shown on the card: the euro store's when we have a euro price, else Steam US. */
+export const saleOf = (g) => (g.eur != null ? g.eurCut || 0 : g.discount || 0);
 export const fmtEur = (cents) => `€${(cents / 100).toFixed(2)}`;
 export const isFree = (g) => priceOf(g) === 0;
 
@@ -79,9 +81,9 @@ export function filterGames(games, filter, searchQuery = '') {
     if (game.adult && !filter.adult) return false;
     if (filter.gamePass && !(game.gamePass || []).some((l) => l !== 'leavingSoon')) return false;
     if (filter.minScore && (game.rating.score < filter.minScore || (game.conf || 0) < 40)) return false;
-    if (filter.crack && (game.crack || 'unknown') !== filter.crack) return false;
+    if (filter.crack && (game.crack || 'unknown') !== filter.crack && !(filter.crack === 'protected' && game.denuvo)) return false;
     if (filter.year && !(game.releaseDate || '').startsWith(filter.year)) return false;
-    if (filter.onSale && !(game.discount > 0)) return false;
+    if (filter.onSale && !(saleOf(game) > 0)) return false;
     if (filter.price && !inBand(game, filter.price)) return false;
     return true;
   });

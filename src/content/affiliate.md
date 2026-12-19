@@ -15,7 +15,7 @@ The Rank of Us is free. To cover costs and time, some links to stores and price-
 
 ## How affiliate links are marked
 - Affiliate buttons/links carry the label **"ADV"** or **"Affiliate"** next to them, visible before you click (not only in a tooltip or at the bottom of the page).
-- Technically they use `rel="sponsored nofollow"`.
+- Technically they use `rel="sponsored"`, so search engines know they are paid links.
 
 ## Key resellers
 Some price-comparison results include unofficial key resellers. Read the "Key resellers" note in the Terms before buying.
@@ -23,4 +23,4 @@ Some price-comparison results include unofficial key resellers. Read the "Key re
 ## Donations
 You can support the project via (no donation link is active yet). Donations are voluntary, give no extra features or influence over content, and are not refundable except as required by law.
 
-Questions: [GitHub issues](https://github.com/agil3b3ast/therankofus/issues)
+Questions: {{PUBLIC_CONTACT}}

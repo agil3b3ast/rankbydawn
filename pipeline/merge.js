@@ -63,7 +63,9 @@ const rawgCrop = (url, w = 600, h = 400) =>
   url ? url.replace('/media/games/', `/media/crop/${w}/${h}/games/`).replace('/media/screenshots/', `/media/crop/${w}/${h}/screenshots/`) : '';
 
 const isHttp = (u) => /^https?:\/\//i.test(u || '');
-const safe = (list) => list.filter((l) => isHttp(l.url));
+// links leave the site as https: nearly every site redirects anyway, and mixed links look broken
+const toHttps = (u) => u.replace(/^http:\/\//i, 'https://');
+const safe = (list) => list.filter((l) => isHttp(l.url)).map((l) => ({ ...l, url: toHttps(l.url) }));
 const priceNumber = (p) => {
   const n = Number(String(p || '').replace(/[^0-9.]/g, ''));
   return Number.isFinite(n) && n > 0 ? n : null;
@@ -201,10 +203,21 @@ export function mergeCatalog(store, now = Date.now()) {
     if (mc?.slug) w.mc = mc;
     w.msId ||= w.igdb?.msIds?.[0] || null; // Microsoft Store product (Xbox Store link and euro price)
     const steamId = w.noSteam ? null : w.igdb?.steamId || w.gs?.steamId || null;
+    // Aggregator scores and review counts published on Wikidata (CC0)
+    const wd = (w.igdb?.slug && store.wikidata?.byIgdb?.[w.igdb.slug]) || (steamId && store.wikidata?.bySteam?.[steamId]) || null;
+    if (wd) {
+      w.wikidata = wd.qid;
+      if (wd.mc && wd.mc.n >= (w.mc?.criticCount || 0)) w.mc = { ...(w.mc || {}), metascore: wd.mc.score, criticCount: wd.mc.n };
+      if (wd.oc && (wd.oc.score != null || wd.oc.pct != null) && (wd.oc.n || 0) >= (w.oc?.reviews || 0))
+        w.oc = { ...(w.oc || {}), score: wd.oc.score ?? w.oc?.score ?? null, reviews: wd.oc.n || wd.oc.pctN || 0, recommend: wd.oc.pct ?? w.oc?.recommend ?? null };
+    }
     const rec = steamId ? store.steam[steamId] : null;
     const steam = rec?.ok ? rec : null;
     const quick = rec?.quick?.ok ? rec.quick : null;
-    out.push(toUnified(w, steam, quick, steamId, store, now));
+    const u = toUnified(w, steam, quick, steamId, store, now);
+    // Microsoft's catalogue also lists free-to-play games: a Game Pass badge on them misleads
+    if (u.f2p) u.gamePass = [];
+    out.push(u);
   }
   return out;
 }
@@ -372,9 +385,10 @@ function toUnified(w, steam, quick, steamId, store, now) {
     igdb: igdb?.url || null,
     rawg: rawg ? `https://rawg.io/games/${rawg.slug}` : null,
     steam: steamId ? `https://store.steampowered.com/app/${steamId}` : null,
-    metacritic: mc ? `https://www.metacritic.com/game/${mc.slug}/` : steam?.metacritic?.url || rawg?.metacriticUrl || null,
+    metacritic: mc?.slug ? `https://www.metacritic.com/game/${mc.slug}/` : steam?.metacritic?.url || rawg?.metacriticUrl || null,
     opencritic: oc?.url || gs?.opencriticUrl || (gs?.opencriticId ? `https://opencritic.com/game/${gs.opencriticId}/${slugify(name)}` : null),
-    gamestatus: gs ? `https://gamestatus.info/${gs.slug}/en` : null
+    gamestatus: gs ? `https://gamestatus.info/${gs.slug}/en` : null,
+    wikidata: w.wikidata ? `https://www.wikidata.org/wiki/${w.wikidata}` : null
   };
 
   const price = quick ? (quick.isFree ? 'Free' : quick.price) : steam ? (steam.isFree ? 'Free' : steam.price?.final || null) : null;
@@ -460,7 +474,7 @@ function toUnified(w, steam, quick, steamId, store, now) {
     videos,
     stores: safe(stores),
     websites: safe(websites),
-    links: Object.fromEntries(Object.entries(links).map(([k, v]) => [k, isHttp(v) ? v : null])),
+    links: Object.fromEntries(Object.entries(links).map(([k, v]) => [k, isHttp(v) ? toHttps(v) : null])),
     steamId,
     msId: w.msId || null,
     price,

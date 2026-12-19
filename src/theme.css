@@ -181,7 +181,9 @@ strong, b { font-weight: 700; }
 .card-genre { color: var(--rose); }
 .card-platforms { color: var(--dim); }
 .card-foot { color: var(--soft); border-top-color: var(--line); }
-.card-foot .card-price { color: var(--moon); font-family: var(--font-mono); font-weight: 500; }
+.card-foot .card-price { color: var(--moon); font-family: var(--font-mono); font-weight: 500; flex-shrink: 0; overflow: visible !important; text-overflow: clip !important; }
+.card-foot > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-foot .crack-badge { min-width: 0; flex-shrink: 1; overflow: hidden; }
 .card-placeholder { color: var(--dim); font-size: 1rem; }
 .badge { font-family: var(--font-mono); font-weight: 600; font-size: .66em; letter-spacing: .06em; border-radius: 6px; padding: 3px 7px; }
 .badge-rank { background: var(--moon); color: var(--night); }
@@ -333,6 +335,7 @@ strong, b { font-weight: 700; }
 .site-footer a { color: var(--soft); text-decoration: none; }
 .site-footer a:hover { color: var(--moon); }
 .footer-grid { display: grid; grid-template-columns: minmax(220px, 1.2fr) repeat(auto-fit, minmax(160px, 1fr)); gap: 28px; max-width: 1680px; margin: 0 auto; }
+@media (max-width: 560px) { .footer-grid { grid-template-columns: 1fr 1fr; } .footer-grid > :first-child { grid-column: 1 / -1; } .footer-col a { overflow-wrap: anywhere; } }
 .footer-brand p { margin-top: 10px; max-width: 36ch; }
 .footer-col h4 { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--sand); margin-bottom: 10px; font-weight: 500; }
 .footer-col li { margin: 4px 0; }
@@ -349,6 +352,7 @@ strong, b { font-weight: 700; }
 .doc-page ul { list-style: disc; padding-left: 1.3em; }
 .doc-page a { color: var(--sand); text-decoration: underline; text-underline-offset: 3px; }
 .doc-page table { width: 100%; border-collapse: collapse; margin: 8px 0 18px; font-size: .92em; }
+@media (max-width: 720px) { .doc-page table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; } .doc-page { overflow-wrap: anywhere; } }
 .doc-page th, .doc-page td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .doc-page th { color: var(--sand); font-family: var(--font-mono); font-weight: 500; font-size: .85em; letter-spacing: .06em; }
 .doc-page .note { color: var(--soft); font-size: .9em; }

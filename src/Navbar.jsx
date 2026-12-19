@@ -34,7 +34,6 @@ const Navbar = ({ activeTab, setActiveTab, searchQuery, onSearch, total }) => (
         placeholder={`Search ${total ? total.toLocaleString("en-US") : ""} games…`}
         aria-label="Search games"
         value={activeTab === 'search' ? searchQuery : ''}
-        onFocus={() => activeTab !== 'search' && onSearch('')}
         onChange={(e) => onSearch(e.target.value)}
         autoFocus={activeTab === 'search'}
         enterKeyHint="search"

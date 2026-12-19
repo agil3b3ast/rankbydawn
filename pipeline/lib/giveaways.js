@@ -30,6 +30,9 @@ const STORE_OF = [
 const storeOf = (platforms, title = '') =>
   STORE_OF.find(([re]) => re.test(platforms))?.[1] || STORE_OF.find(([re]) => re.test(title))?.[1] || platforms.split(',').pop().trim();
 
+/** Keep only https URLs: giveaway data comes from a third party. */
+const https = (u) => (typeof u === 'string' && /^https:\/\//i.test(u.trim()) ? u.trim() : null);
+
 export function normalizeGiveaway(g) {
   const end = /^\d{4}-\d\d-\d\d/.test(g.end_date || '') ? g.end_date.slice(0, 10) : null;
   return {
@@ -38,10 +41,10 @@ export function normalizeGiveaway(g) {
     store: storeOf(g.platforms || '', g.title),
     platforms: g.platforms || '',
     worth: g.worth && g.worth !== 'N/A' ? g.worth : null,
-    image: g.thumbnail || g.image || null,
+    image: https(g.thumbnail) || https(g.image),
     published: (g.published_date || '').slice(0, 10),
     ends: end,
-    url: g.open_giveaway_url || g.gamerpower_url,
-    page: g.gamerpower_url
+    url: https(g.open_giveaway_url) || https(g.gamerpower_url),
+    page: https(g.gamerpower_url)
   };
 }

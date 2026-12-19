@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(process.env.DIST_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist'));
 const port = Number(process.env.PORT || 8080);
 const host = process.env.HOST || '0.0.0.0';
-const prefix = `/${(process.env.BASE_PATH || 'gamehub').replace(/^\/|\/$/g, '')}/`;
+const prefix = `/${(process.env.BASE_PATH || 'therankofus').replace(/^\/|\/$/g, '')}/`;
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',

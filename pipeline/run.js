@@ -24,6 +24,7 @@ import { updateMetacritic, slugFromUrl } from './sources/metacritic.js';
 import { updateOpenCritic } from './sources/opencritic.js';
 import { updatePopularity } from './sources/popularity.js';
 import { updateFreeGames } from './sources/freegames.js';
+import { updateWikidata } from './sources/wikidata.js';
 import { updateXboxPrices } from './sources/xboxprices.js';
 import { mergeCatalog, toIndexEntry, packIndex } from './merge.js';
 import { computeMetrics } from './metrics.js';
@@ -218,6 +219,7 @@ async function main() {
       updatePopularity(store, { clientId: env.IGDB_CLIENT_ID || env.CLIENT_ID, clientSecret: env.IGDB_CLIENT_SECRET || env.CLIENT_SECRET, log })
     );
   if (want('freegames')) await step(store, 'freegames', () => updateFreeGames(store, { log }));
+  if (want('wikidata')) await step(store, 'wikidata', () => updateWikidata(store, { log }));
   if (want('gamepass')) await step(store, 'gamepass', () => updateGamePass(store, { log }));
   if (want('rawg'))
     await step(store, 'rawg', () =>

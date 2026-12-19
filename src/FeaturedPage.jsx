@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import Carousel from './Carousel';
 import { todayIso } from './data';
-import { isFree, playInterest } from './filters';
+import { isFree, playInterest, saleOf } from './filters';
 
 const DAY = 86400000;
 const isoOffset = (days) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
@@ -93,7 +93,7 @@ export default function FeaturedPage({ games, onGameClick, onShowAll }) {
         title: 'Great games on sale',
         subtitle: 'Steam discounts on games rated 75 or more',
         color: '#beee11',
-        games: pick(released.filter((g) => g.discount >= 25 && g.rank && g.rating.score >= 75).sort((a, b) => b.discount * b.rating.score - a.discount * a.rating.score))
+        games: pick(released.filter((g) => saleOf(g) >= 25 && g.rank && g.rating.score >= 75).sort((a, b) => saleOf(b) * b.rating.score - saleOf(a) * a.rating.score))
       },
       {
         title: 'Free to play, and worth it',

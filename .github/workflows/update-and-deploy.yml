@@ -12,10 +12,7 @@ on:
   push:
     branches: [main]
 
-permissions:
-  contents: write # push the database to the `data` branch
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: update-and-deploy
@@ -25,15 +22,20 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    permissions:
+      contents: write # push the database to the `data` branch (deploy rights stay in the deploy job)
+      pages: read # configure-pages reads the Pages settings
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
 
       - name: Restore database from the data branch
         env:
@@ -50,6 +52,8 @@ jobs:
 
       - name: Update catalog
         env:
+          EVENT_NAME: ${{ github.event_name }}
+          FETCH_INPUT: ${{ inputs.fetch }}
           IGDB_CLIENT_ID: ${{ secrets.IGDB_CLIENT_ID }}
           IGDB_CLIENT_SECRET: ${{ secrets.IGDB_CLIENT_SECRET }}
           RAWG_API_KEY: ${{ secrets.RAWG_API_KEY }}
@@ -57,7 +61,7 @@ jobs:
           RAWG_API_BASE: ${{ secrets.RAWG_API_BASE || vars.RAWG_API_BASE }}
           RAWG_MAX_REQUESTS: ${{ vars.RAWG_MAX_REQUESTS || '600' }}
           GAMESTATUS_MAX_LOOKUPS: ${{ vars.GAMESTATUS_MAX_LOOKUPS || '400' }}
-          # public pages, polite rate limits (1.5–2 s between requests)
+          # Metacritic/OpenCritic scraping stays off unless CRITIC_SCRAPING=1 (their terms forbid it)
           METACRITIC_MAX: ${{ vars.METACRITIC_MAX || '400' }}
           OPENCRITIC_PAGES: ${{ vars.OPENCRITIC_PAGES || '60' }}
           CRITIC_SCRAPING: ${{ vars.CRITIC_SCRAPING || '0' }}
@@ -66,7 +70,7 @@ jobs:
           # 2000 free minutes of a private one
           TIME_BUDGET_MIN: ${{ vars.TIME_BUDGET_MIN || '40' }}
         run: |
-          if [ -f data-store/catalog.json.gz ] && { [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.fetch }}" = "false" ]; }; then
+          if [ -f data-store/catalog.json.gz ] && { [ "$EVENT_NAME" = "push" ] || [ "$FETCH_INPUT" = "false" ]; }; then
             echo "Rebuilding site data from the stored database (no fetch)"
             node pipeline/run.js --no-fetch
           else
@@ -90,29 +94,40 @@ jobs:
       # GitHub disables scheduled workflows after 60 days without commits.
       - name: Keep the daily schedule alive
         if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           last=$(git log -1 --format=%ct)
           if [ $(( $(date +%s) - last )) -gt $(( 45 * 86400 )) ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit --allow-empty -q -m "chore: keep daily updates alive [skip ci]"
-            git push -q
+            git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
           fi
 
-      - run: npm run build
+      - name: Build site
+        env:
+          # monetization switches (public values, not secrets): see docs/LAUNCH.md
+          VITE_DONATE_URL: ${{ vars.DONATE_URL }}
+          VITE_ALLKEYSHOP_TEMPLATE: ${{ vars.ALLKEYSHOP_TEMPLATE }}
+          VITE_INSTANT_GAMING_IGR: ${{ vars.INSTANT_GAMING_IGR }}
+        run: npm run build
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: dist
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

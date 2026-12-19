@@ -2,7 +2,7 @@
 
 _Last updated: 19 December 2026_
 
-**Operator:** The maintainer of this site (GitHub: @agil3b3ast), contact via [GitHub issues](https://github.com/agil3b3ast/therankofus/issues), Italy. 
+**Operator:** {{OPERATOR}}. Contact: {{CONTACT}}. 
 
 ## 1. What this site is
 The Rank of Us is an independent, free information site about video games: aggregated scores, rankings, release dates, DRM/protection status, prices, deals and giveaways. It does not sell games and is not a store or marketplace. Using the site means you accept these terms.
@@ -12,10 +12,10 @@ The Rank of Us is an independent project. It is **not affiliated with, endorsed 
 
 **The name "The Rank of Us" is a play on words. This site is not affiliated with, endorsed by or connected to Sony Interactive Entertainment, Naughty Dog or "The Last of Us"®, which are trademarks of their respective owners.**
 
-All game titles, cover art, screenshots, trailers, logos and trademarks belong to their respective owners and are shown only to identify and discuss the games. If you are a rights holder and want something removed, write to [GitHub issues](https://github.com/agil3b3ast/therankofus/issues): we will act promptly.
+All game titles, cover art, screenshots, trailers, logos and trademarks belong to their respective owners and are shown only to identify and discuss the games. If you are a rights holder and want something removed, write to {{CONTACT}}: we will act promptly.
 
 ## 3. Data "as is"
-Data is collected automatically each day from third-party sources (see Credits) and may be incomplete, outdated or wrong. Scores are each source's own; our combined score and rankings are our own calculation, explained on the "How rankings work" page. Rankings are **never paid for** and are not influenced by affiliate commissions.
+Data is collected automatically each day from third-party sources (see Credits) and may be incomplete, outdated or wrong. Scores are each source's own; our combined score and rankings are our own calculation, explained on the [How the score works](#/about) page. Rankings are **never paid for** and are not influenced by affiliate commissions.
 User ratings shown (Steam, Metacritic users, RAWG, IGDB...) are aggregated from those sites: we do not verify that they come from people who bought or played the game.
 
 ## 4. Prices and deals

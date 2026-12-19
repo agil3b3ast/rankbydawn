@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { safeHref } from './safe.js';
 import { keyShopLinks } from './monetization';
 
 // Live PC prices, fetched in the browser when a game is opened (CheapShark: free,
@@ -62,7 +63,7 @@ export default function LiveDeals({ steamId, name }) {
           <ul className="deal-list">
             {state.deals.map((d) => (
               <li key={d.dealID}>
-                <a href={`https://www.cheapshark.com/redirect?dealID=${d.dealID}`} target="_blank" rel="noopener noreferrer">
+                <a href={`https://www.cheapshark.com/redirect?dealID=${encodeURIComponent(d.dealID)}`} target="_blank" rel="noopener noreferrer">
                   <span className="deal-store">{d.store}</span>
                   <span className="deal-price">{Number(d.price) === 0 ? 'Free' : money(d.price)}</span>
                   {Number(d.savings) >= 1 && <span className="deal-cut">-{Math.round(d.savings)}%</span>}
@@ -83,8 +84,8 @@ export default function LiveDeals({ steamId, name }) {
             {(() => {
               const k = keyShopLinks(name)[0];
               return (
-                <a href={k.url} target="_blank" rel={k.affiliate ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}>
-                  compare on Allkeyshop ↗{k.affiliate ? ' (affiliate link)' : ''}
+                <a href={safeHref(k.url)} target="_blank" rel={k.affiliate ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}>
+                  compare on Allkeyshop ↗{k.affiliate ? ' · ADV (affiliate link)' : ''}
                 </a>
               );
             })()}{' '}

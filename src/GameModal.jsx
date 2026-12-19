@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { safeHref } from './safe.js';
 import CinematicHero from './CinematicHero';
 import { loadGame, SOURCE_LABELS, GAMEPASS_LABELS, CRACK_LABELS, todayIso } from './data';
 import { releaseLabel, fmtDate, fmtDateTime, num, yearOf, scoreWords } from './format';
@@ -26,9 +27,9 @@ function LinkButtons({ title, links }) {
       <strong className="link-block-title">{title}</strong>
       <div className="link-buttons">
         {links.map((link) => (
-          <a key={link.url} href={link.url} target="_blank" rel={link.affiliate ? 'sponsored noopener noreferrer' : 'noopener noreferrer'} className="link-button" title={link.title}>
+          <a key={link.url} href={safeHref(link.url)} target="_blank" rel={link.affiliate ? 'sponsored noopener noreferrer' : 'noopener noreferrer'} className="link-button" title={link.title}>
             {link.name}
-            {link.affiliate && <span className="aff" title="Affiliate link: we may earn a small commission, at no extra cost to you">AD</span>}
+            {link.affiliate && <span className="aff" title="Affiliate link: we may earn a small commission, at no extra cost to you">ADV</span>}
           </a>
         ))}
       </div>
@@ -102,7 +103,7 @@ function Screenshots({ screenshots }) {
   );
 }
 
-function YouTubeVideo({ video }) {
+function YouTubeVideo({ video, poster }) {
   const [playing, setPlaying] = useState(false);
   if (playing) {
     return (
@@ -118,7 +119,8 @@ function YouTubeVideo({ video }) {
   }
   return (
     <button className="video-thumb" onClick={() => setPlaying(true)} title={video.name}>
-      <img src={`https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`} alt={video.name || 'Trailer'} loading="lazy" />
+      {/* our own screenshot as poster: nothing loads from YouTube until the visitor clicks play */}
+      {poster ? <img src={poster} alt="" loading="lazy" /> : <span className="video-thumb-blank" />}
       <span className="play-icon">▶</span>
       {video.name && <span className="video-name">{video.name}</span>}
     </button>
@@ -135,7 +137,7 @@ function numberDuplicateNames(list) {
   });
 }
 
-function Videos({ videos }) {
+function Videos({ videos, posters = [] }) {
   const yt = numberDuplicateNames(videos.filter((v) => v.type === 'youtube').slice(0, 6));
   const steam = videos.filter((v) => v.type === 'steam' && v.url).slice(0, 2);
   if (!yt.length && !steam.length) return null;
@@ -143,7 +145,7 @@ function Videos({ videos }) {
     <div className="modal-section">
       <h2>Trailers & videos</h2>
       <div className="video-grid">
-        {yt.map((v) => <YouTubeVideo key={v.id} video={v} />)}
+        {yt.map((v, i) => <YouTubeVideo key={v.id} video={v} poster={posters.length ? thumbOf(posters[i % posters.length]) : null} />)}
         {steam.map((v) => (
           <div key={v.url} className="video-frame">
             <video controls preload="none" poster={v.thumb} src={v.url} />
@@ -329,14 +331,37 @@ const GameModal = ({ gameId, indexEntry, open, onClose, byId, onOpen }) => {
     };
   }, [gameId, open]);
 
+  const dialogRef = useRef(null);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    const opener = document.activeElement;
+    const focusables = () =>
+      [...(dialogRef.current?.querySelectorAll('a[href], button:not([disabled]), input, select, iframe, video[controls], [tabindex]:not([tabindex="-1"])') || [])].filter((el) => el.offsetParent !== null);
+    const onKey = (e) => {
+      if (e.key === 'Escape') return onClose();
+      if (e.key !== 'Tab') return;
+      const list = focusables();
+      if (!list.length) return;
+      const first = list[0];
+      const last = list[list.length - 1];
+      if (!dialogRef.current.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     document.addEventListener('keydown', onKey);
     document.documentElement.classList.add('is-clipped');
+    requestAnimationFrame(() => dialogRef.current?.querySelector('.modal-close-btn')?.focus({ preventScroll: true }));
     return () => {
       document.removeEventListener('keydown', onKey);
       document.documentElement.classList.remove('is-clipped');
+      if (opener && opener.focus && document.contains(opener)) opener.focus({ preventScroll: true });
     };
   }, [open, onClose]);
 
@@ -360,7 +385,7 @@ const GameModal = ({ gameId, indexEntry, open, onClose, byId, onOpen }) => {
   const onPc = g?.platforms?.includes('PC');
 
   return (
-    <div className="modal is-active game-modal" role="dialog" aria-modal="true" aria-label={title}>
+    <div ref={dialogRef} className="modal is-active game-modal" role="dialog" aria-modal="true" aria-label={title}>
       <div className="modal-background" onClick={onClose} />
       <div className="modal-card">
         <header className="modal-card-head">
@@ -381,7 +406,7 @@ const GameModal = ({ gameId, indexEntry, open, onClose, byId, onOpen }) => {
                   {onPc && released && g.price !== 'Free' && !g.f2p && <LiveDeals steamId={game.steamId} name={game.name} />}
                   {onPc && <CrackPanel crack={game.crack} />}
                   <LinkButtons title="Where to buy" links={buyLinks(game)} />
-                  <Videos videos={game.videos || []} />
+                  <Videos videos={game.videos || []} posters={game.screenshots || []} />
                   <Screenshots screenshots={game.images?.screenshots} />
                   {about && (
                     <div className="modal-section description">
@@ -418,7 +443,7 @@ const GameModal = ({ gameId, indexEntry, open, onClose, byId, onOpen }) => {
                         {Object.entries(game.links || {})
                           .filter(([, url]) => url)
                           .map(([k, url]) => (
-                            <a key={k} href={url} target="_blank" rel="noopener noreferrer" className="source-link">
+                            <a key={k} href={safeHref(url)} target="_blank" rel="noopener noreferrer" className="source-link">
                               {SOURCE_LABELS[k] || k}
                             </a>
                           ))}

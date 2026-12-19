@@ -148,13 +148,26 @@ function App() {
     openedInApp.current = false;
   }, [activeTab, searchQuery]);
 
-  const myGames = useMemo(() => (myPlatforms.length ? games.filter((g) => onMyPlatforms(g, myPlatforms)) : games), [games, myPlatforms]);
+  // Euro prices come from Steam (PC) and the Xbox Store: hide them when the visitor plays
+  // only on platforms where that price does not apply (e.g. PlayStation, Switch).
+  const myGames = useMemo(() => {
+    if (!myPlatforms.length) return games;
+    const pcPrices = myPlatforms.includes('PC');
+    const xboxPrices = myPlatforms.includes('Xbox') || myPlatforms.includes('Game Pass');
+    return games
+      .filter((g) => onMyPlatforms(g, myPlatforms))
+      .map((g) =>
+        pcPrices || (xboxPrices && g.eurXbox) || (g.eur == null && !g.discount)
+          ? g
+          : { ...g, eur: null, eurXbox: false, eurCut: 0, discount: 0, priceHidden: true }
+      );
+  }, [games, myPlatforms]);
 
   const allPlatforms = useMemo(() => {
     const counts = {};
     myGames.forEach((g) => g.platforms.forEach((p) => (counts[p] = (counts[p] || 0) + 1)));
     return Object.keys(counts).filter((p) => counts[p] >= 20).sort((a, b) => counts[b] - counts[a]);
-  }, [games]);
+  }, [myGames]);
   const allGenres = useMemo(() => {
     const counts = {};
     games.forEach((g) => g.genres.forEach((x) => (counts[x] = (counts[x] || 0) + 1)));

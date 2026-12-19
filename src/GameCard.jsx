@@ -1,7 +1,7 @@
 import React from 'react';
 import { releaseLabel, compact } from './format';
 import { ScoreBadge, CrackBadge } from './Badges';
-import { fmtEur } from './filters';
+import { fmtEur, saleOf } from './filters';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -12,7 +12,7 @@ const GameCard = ({ game, onClick }) => {
   const upcoming = !game.releaseDate || game.releaseDate > today();
 
   return (
-    <article className="game-card" tabIndex={0} role="button" aria-label={game.name} onClick={onClick} onKeyDown={(e) => e.key === 'Enter' && onClick()}>
+    <article className="game-card" tabIndex={0} role="button" aria-label={game.name} onClick={onClick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}>
       <div className="card-figure">
         {game.image ? (
           <img src={game.image} alt="" loading="lazy" decoding="async" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
@@ -25,7 +25,7 @@ const GameCard = ({ game, onClick }) => {
           {game.isAAA && <span className="badge badge-aaa">AAA</span>}
           {onGamePass && <span className="badge badge-gp">Game Pass</span>}
           {comingToGamePass && <span className="badge badge-gp-soon">Soon on GP</span>}
-          {(game.eur != null ? game.eurCut : game.discount) > 0 && <span className="badge badge-sale">-{game.eur != null ? game.eurCut : game.discount}%</span>}
+          {saleOf(game) > 0 && <span className="badge badge-sale">-{saleOf(game)}%</span>}
           {game.wentFree && <span className="badge badge-free" title={`Went free-to-play on ${game.wentFree}`}>Now free</span>}
         </div>
         {game.rating?.score > 0 && (

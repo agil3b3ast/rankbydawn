@@ -19,7 +19,7 @@ const Bar = ({ value, label }) =>
 
 function Row({ game, position, onClick }) {
   return (
-    <li className="rank-row" onClick={onClick} onKeyDown={(e) => e.key === 'Enter' && onClick()} tabIndex={0} role="button">
+    <li className="rank-row" onClick={onClick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }} tabIndex={0} role="button">
       <span className={`rank-pos ${position <= 3 ? `top-${position}` : ''}`}>{position}</span>
       <img className="rank-thumb" src={game.image} alt="" loading="lazy" decoding="async" />
       <span className="rank-main">

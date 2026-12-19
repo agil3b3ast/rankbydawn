@@ -60,7 +60,7 @@ const HeroSection = ({ meta, totalGames, games = [], onSearch, onGameClick, onSh
           <button type="button" className="hero-card" onClick={() => onGameClick(featured)} aria-label={`${featured.name}: score ${featured.rating.score}`}>
             <ScoreBadge score={featured.rating.score} conf={featured.conf} size="xl" />
             <span>
-              <span className="hero-card-kicker">Rising now · #{featured.rank} all-time</span>
+              <span className="hero-card-kicker">Rising now{featured.rank && featured.rank <= 100 ? ` · #${featured.rank} all-time` : ''}</span>
               <span className="hero-card-name">{featured.name}</span>
               <span className="hero-card-sub">{[featured.genres[0], featured.releaseDate.slice(0, 4)].filter(Boolean).join(' · ')}</span>
               {(featured.rating.critic != null || featured.rating.user != null) && (

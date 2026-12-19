@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { safeHref } from './safe.js';
 import GamesGrid from './GamesGrid';
 import { ScoreBadge } from './Badges';
 import { loadFree, todayIso } from './data';
@@ -107,7 +108,7 @@ function GiveawayCard({ item, game, onGameClick, upcoming }) {
         </p>
         <div className="giveaway-actions">
           {!upcoming && (
-            <a className="giveaway-get" href={item.url} target="_blank" rel="noopener noreferrer">
+            <a className="giveaway-get" href={safeHref(item.url)} target="_blank" rel="noopener noreferrer">
               Get it free ↗
             </a>
           )}
@@ -129,7 +130,33 @@ const F2P_SORTS = {
 };
 
 export default function FreePage({ games, allGames, myPlatforms, onGameClick }) {
-  const { list, epic, live, at } = useGiveaways();
+  const { list: rawList, epic, live, at } = useGiveaways();
+  // giveaways start and end at a set time (Epic: 17:00 CET): re-check the clock every minute
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  const list = useMemo(() => {
+    if (!rawList) return null;
+    const t = (e) => Date.parse(e.starts || '') || 0;
+    const end = (e) => Date.parse(e.ends || '') || 0;
+    const mystery = (e) => /^mystery game/i.test(e.title);
+    const epicLive = (epic || []).filter((e) => !mystery(e) && t(e) <= now && end(e) > now);
+    const epicOver = new Set((epic || []).filter((e) => end(e) && end(e) <= now).map((e) => normTitle(e.title)));
+    const liveByTitle = new Map(epicLive.map((e) => [normTitle(e.title), e]));
+    const day = new Date(now).toISOString().slice(0, 10);
+    const kept = rawList
+      .filter((g) => !(g.store === 'Epic Games Store' && epicOver.has(normTitle(g.title)) && !liveByTitle.has(normTitle(g.title))))
+      .filter((g) => !(g.ends && g.ends.length === 10 && g.ends < day))
+      // Epic's own feed knows the exact hour the offer ends
+      .map((g) => (g.store === 'Epic Games Store' && liveByTitle.has(normTitle(g.title)) ? { ...g, ends: liveByTitle.get(normTitle(g.title)).ends } : g));
+    const known = new Set(kept.map((g) => normTitle(g.title)));
+    const added = epicLive
+      .filter((e) => !known.has(normTitle(e.title)))
+      .map((e) => ({ id: `epic-${normTitle(e.title)}`, title: e.title, store: 'Epic Games Store', platforms: 'PC', worth: e.worth, image: e.image, ends: e.ends, url: e.url }));
+    return [...added, ...kept];
+  }, [rawList, epic, now]);
   const [sort, setSort] = useState('now');
   const [shown, setShown] = useState(STEP);
   const [allGiveaways, setAllGiveaways] = useState(false);
@@ -158,8 +185,9 @@ export default function FreePage({ games, allGames, myPlatforms, onGameClick }) 
         return ib - ia || worthValue(b.item.worth) - worthValue(a.item.worth);
       });
   }, [list, byTitle, myPlatforms]);
-  const epicNext = useMemo(() => (epic || []).filter((e) => e.when === 'next' && !/^mystery game/i.test(e.title)), [epic]);
-  const epicMystery = (epic || []).filter((e) => e.when === 'next' && /^mystery game/i.test(e.title)).length;
+  const upcomingEpic = (epic || []).filter((e) => (Date.parse(e.starts || '') || 0) > now);
+  const epicNext = upcomingEpic.filter((e) => !/^mystery game/i.test(e.title));
+  const epicMystery = upcomingEpic.filter((e) => /^mystery game/i.test(e.title)).length;
 
   const f2p = useMemo(
     () =>
