@@ -133,12 +133,16 @@ export function computeMetrics(games, store, now = Date.now()) {
     const votes = s.steamCount + s.igdbUserCount + s.rawgCount + s.mcUserCount;
     // A professional review weighs like ~25 player votes: console exclusives have few
     // Steam-style votes but hundreds of reviews, and must not be shrunk towards the prior.
-    const evidence = votes + Math.min(criticReviews, 150) * 25;
+    // IGDB's critic count covers only a short list of major outlets (Astro Bot: 7, for a game
+    // with 100+ reviews): when 5+ of them reviewed a game it is widely reviewed, and each stands
+    // for about ten reviews; below that, for three.
+    const reviewEvidence = Math.max(mcCount, ocCount, igCount * (igCount >= 5 ? 10 : 3));
+    const evidence = votes + Math.min(reviewEvidence, 150) * 25;
     const releasedNow = !!g.releaseDate && g.releaseDate <= today;
     // no verdict before release, nor from a handful of votes
     const hub = !releasedNow || evidence < 30 ? null : critic != null && user != null ? 0.5 * critic + 0.5 * user : critic ?? user;
     const confidence = hub == null ? 0 : (1 - Math.exp(-evidence / 700)) * (critic != null && user != null ? 1 : ONE_SIDED);
-    const notable = votes >= 300 || criticReviews >= 8;
+    const notable = votes >= 300 || reviewEvidence >= 8;
     const rankScore = hub == null ? null : confidence * hub + (1 - confidence) * PRIOR;
 
     const st = s.rawgStatus;

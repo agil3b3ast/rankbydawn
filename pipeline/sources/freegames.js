@@ -11,7 +11,7 @@ import { normalizeGiveaway } from '../lib/giveaways.js';
 
 export { giveawayTitle, normalizeGiveaway } from '../lib/giveaways.js';
 
-const UA = { 'User-Agent': 'GameHubBot/1.0 (open-source game catalog; daily)' };
+const UA = {};
 
 function epicOffers(json) {
   const out = [];

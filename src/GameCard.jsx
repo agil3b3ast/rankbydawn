@@ -1,6 +1,7 @@
 import React from 'react';
 import { releaseLabel, compact } from './format';
 import { ScoreBadge, CrackBadge } from './Badges';
+import { fmtEur } from './filters';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -16,7 +17,7 @@ const GameCard = ({ game, onClick }) => {
         {game.image ? (
           <img src={game.image} alt="" loading="lazy" decoding="async" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
         ) : (
-          <div className="card-placeholder">🎮</div>
+          <div className="card-placeholder"></div>
         )}
         <div className="card-date">{releaseLabel(game.releaseDate, game.releaseDatePrecision)}</div>
         <div className="card-badges">
@@ -24,7 +25,7 @@ const GameCard = ({ game, onClick }) => {
           {game.isAAA && <span className="badge badge-aaa">AAA</span>}
           {onGamePass && <span className="badge badge-gp">Game Pass</span>}
           {comingToGamePass && <span className="badge badge-gp-soon">Soon on GP</span>}
-          {game.discount > 0 && <span className="badge badge-sale">-{game.discount}%</span>}
+          {(game.eur != null ? game.eurCut : game.discount) > 0 && <span className="badge badge-sale">-{game.eur != null ? game.eurCut : game.discount}%</span>}
           {game.wentFree && <span className="badge badge-free" title={`Went free-to-play on ${game.wentFree}`}>Now free</span>}
         </div>
         {game.rating?.score > 0 && (
@@ -51,17 +52,17 @@ const GameCard = ({ game, onClick }) => {
         <span>
           {upcoming
             ? game.hype > 0
-              ? `🔥 ${compact(game.hype)} following`
+              ? `${compact(game.hype)} following`
               : 'Coming soon'
             : game.rating?.count > 0
               ? `${compact(game.rating.count)} ratings`
               : 'No ratings yet'}
         </span>
         {game.crack && game.crack !== 'unreleased' && <CrackBadge status={game.crack} denuvo={game.denuvo} compact />}
-        {game.price ? (
-          <span className="card-price" title={game.price === 'Free' ? 'Free to play' : 'Steam price (US store)'}>{game.price}</span>
-        ) : game.f2p ? (
+        {game.price === 'Free' || game.f2p ? (
           <span className="card-price" title="Free to play">Free</span>
+        ) : game.eur != null ? (
+          <span className="card-price" title={`Lowest price today, ${game.eurXbox ? 'Xbox Store' : 'Steam'} (Italy)`}>{fmtEur(game.eur)}</span>
         ) : null}
       </footer>
     </article>

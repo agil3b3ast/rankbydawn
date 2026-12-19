@@ -186,7 +186,9 @@ export function mergeCatalog(store, now = Date.now()) {
   // 5) OpenCritic: the id GameStatus knows, else title + year (never adds games)
   const byOcId = new Map();
   for (const w of games.values()) if (w.gs?.opencriticId) byOcId.set(Number(w.gs.opencriticId), w.uid);
-  for (const rec of Object.values(store.opencritic || {})) {
+  // Data scraped from Metacritic / OpenCritic pages is used only when explicitly enabled:
+  // their terms forbid scraping, so the public build relies on the scores the APIs provide.
+  for (const rec of Object.values(CRITIC_SCRAPING ? store.opencritic || {} : {})) {
     const uid = byOcId.get(Number(rec.id)) || findByTitle(rec.name, yearOf(rec.released));
     const w = uid && games.get(uid);
     if (w && (!w.oc || (rec.reviews || 0) > (w.oc.reviews || 0))) w.oc = rec;
@@ -195,8 +197,9 @@ export function mergeCatalog(store, now = Date.now()) {
   // 6) Build unified records
   const out = [];
   for (const w of games.values()) {
-    const mc = store.metacritic?.[w.uid];
+    const mc = CRITIC_SCRAPING ? store.metacritic?.[w.uid] : null;
     if (mc?.slug) w.mc = mc;
+    w.msId ||= w.igdb?.msIds?.[0] || null; // Microsoft Store product (Xbox Store link and euro price)
     const steamId = w.noSteam ? null : w.igdb?.steamId || w.gs?.steamId || null;
     const rec = steamId ? store.steam[steamId] : null;
     const steam = rec?.ok ? rec : null;
@@ -260,8 +263,8 @@ export function crackStatus({ gs, platforms, stores, releaseDate, now, steam, ge
     return {
       status: 'weak-drm',
       note: launcher
-        ? `Only Steam DRM plus a ${launcher} account: games like this are usually cracked within days`
-        : 'Only Steam’s own DRM (no Denuvo or third-party DRM): games like this are usually cracked within days',
+        ? `Only Steam DRM plus a ${launcher} account, no third-party protection declared`
+        : 'Only Steam’s own DRM: no Denuvo or other third-party protection declared',
       source: 'inferred',
       ...drm
     };
@@ -376,6 +379,11 @@ function toUnified(w, steam, quick, steamId, store, now) {
 
   const price = quick ? (quick.isFree ? 'Free' : quick.price) : steam ? (steam.isFree ? 'Free' : steam.price?.final || null) : null;
   const discount = quick ? quick.discount || 0 : steam?.price?.discount || 0;
+  // euro prices (Italian stores): Steam for PC, Xbox Store for console/PC
+  const eurSteam = quick?.eur?.free ? { cents: 0, originalCents: 0, discount: 0 } : quick?.eur?.cents != null ? quick.eur : null;
+  const eurXbox = w.msId ? store.xbox?.[w.msId]?.eur || null : null;
+  const pricesEur = { ...(eurSteam && { steam: eurSteam }), ...(eurXbox && { xbox: eurXbox }) };
+  const bestEur = [['steam', eurSteam], ['xbox', eurXbox]].filter(([, p]) => p).sort((a, b) => a[1].cents - b[1].cents)[0] || null;
 
   const firstSeen = (store.firstSeen[w.uid] ||= new Date(now).toISOString());
   const lastUpdated = new Date(
@@ -462,6 +470,8 @@ function toUnified(w, steam, quick, steamId, store, now) {
     wentFree: quick?.wentFree || null,
     originalPrice: quick?.discount ? quick.originalPrice : steam?.price?.discount ? steam.price.initial : null,
     discount,
+    pricesEur,
+    priceEur: bestEur ? { ...bestEur[1], store: bestEur[0] } : null,
     gamePass: w.gamePass ? [...w.gamePass] : [],
     isAAA: !!gs?.isAAA || hype >= 150,
     crack: crackStatus({ gs, platforms, stores, releaseDate: pcReleaseDate, now, steam, quick, genres }),
@@ -482,6 +492,8 @@ const KNOWN_F2P = new Set(
     'Marvel Snap', 'Splitgate 2', 'Smite 2', 'Infinity Nikki', 'Honkai Impact 3rd', 'Rec Room', 'Krunker'
   ].map(normTitle)
 );
+
+export const CRITIC_SCRAPING = process.env.CRITIC_SCRAPING === '1';
 
 const CRACK_CODES = Object.fromEntries(['cracked', 'uncracked', 'drm-free', 'unreleased', 'weak-drm', 'protected', 'online'].map((k) => [k, k]));
 
@@ -545,6 +557,11 @@ export function toIndexEntry(g) {
   if (g.inEarlyAccess) e.ea = true;
   if (g.remake) e.remake = g.remake;
   if (g.f2p) e.f2p = true;
+  if (g.priceEur) {
+    e.eur = g.priceEur.cents;
+    if (g.priceEur.store === 'xbox') e.eurXbox = true;
+    if (g.priceEur.discount > 0) e.eurCut = g.priceEur.discount;
+  }
   // IGDB "playing" rank across platforms: the most-played signal for games not on Steam's chart
   if (g.signals?.pop?.playing <= 200) e.playing = g.signals.pop.playing;
   if (g.wentFree) e.wentFree = g.wentFree.since;
@@ -556,7 +573,7 @@ export function toIndexEntry(g) {
 // index-entry shape, so the UI never sees the packed form.
 const PACK_KEYS = {
   hype: 'h', popularity: 'po', rankScore: 'rs', conf: 'cf', pop: 'pp', hypeIdx: 'hi', trend: 't', hot: 'ho',
-  chart: 'ch', rank: 'r', crack: 'k', denuvo: 'dv', price: 'pr', discount: 'dc', gamePass: 'gp', isAAA: 'a', adult: 'x', ea: 'ea', remake: 'rm', f2p: 'f', wentFree: 'wf', playing: 'pl'
+  chart: 'ch', rank: 'r', crack: 'k', denuvo: 'dv', price: 'pr', discount: 'dc', gamePass: 'gp', isAAA: 'a', adult: 'x', ea: 'ea', remake: 'rm', f2p: 'f', wentFree: 'wf', playing: 'pl', eur: 'e', eurXbox: 'ex', eurCut: 'ec'
 };
 const PRECISION_CODE = { month: 'm', quarter: 'q', year: 'y', tba: 't' };
 

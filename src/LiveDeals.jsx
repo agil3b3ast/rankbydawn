@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { keyShopLinks } from './monetization';
 
 // Live PC prices, fetched in the browser when a game is opened (CheapShark: free,
 // no key, CORS enabled). Shows the cheapest current offers across ~30 stores and
@@ -53,7 +54,7 @@ export default function LiveDeals({ steamId, name }) {
   if (state.status === 'none' || state.status === 'error') return null;
   return (
     <div className="modal-section live-deals">
-      <h2>💸 Best PC prices right now <small className="live-dot">live</small></h2>
+      <h2>Best PC prices right now <small className="live-dot">live</small></h2>
       {state.status === 'loading' ? (
         <p className="muted">Checking prices in 30+ stores…</p>
       ) : (
@@ -79,9 +80,14 @@ export default function LiveDeals({ steamId, name }) {
           )}
           <p className="muted">
             Key resellers too:{' '}
-            <a href={`https://www.allkeyshop.com/blog/products/?search_name=${encodeURIComponent(name)}`} target="_blank" rel="noopener noreferrer">
-              compare on Allkeyshop ↗
-            </a>{' '}
+            {(() => {
+              const k = keyShopLinks(name)[0];
+              return (
+                <a href={k.url} target="_blank" rel={k.affiliate ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}>
+                  compare on Allkeyshop ↗{k.affiliate ? ' (affiliate link)' : ''}
+                </a>
+              );
+            })()}{' '}
             (check the seller rating and the key’s region)
           </p>
         </>

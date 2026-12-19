@@ -3,22 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GameHub — every game, every score, updated daily</title>
-    <meta name="description" content="Every PC and console game in one place: critic and player scores from several sources, what is trending right now, release dates, crack status, deals and Game Pass. Updated every day." />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>" />
+    <title>The Rank of Us — every game, measured</title>
+    <meta name="description" content="Every PC and console game, measured: one score from critics and players across eight sources, what is trending now, release dates, free games, prices in euro and DRM status. Updated every day." />
+    <meta property="og:title" content="The Rank of Us — every game, measured" />
+    <meta property="og:description" content="One score from critics and players across eight sources. Trending, upcoming, free games and prices, refreshed every dawn." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://agil3b3ast.github.io/therankofus/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="%BASE_URL%data/index-top.json" as="fetch" crossorigin="anonymous" />
     <link rel="preload" href="%BASE_URL%data/meta.json" as="fetch" crossorigin="anonymous" />
     <link rel="preconnect" href="https://images.igdb.com" crossorigin />
     <link rel="preconnect" href="https://shared.akamai.steamstatic.com" crossorigin />
-    <meta name="theme-color" content="#1a1440">
+    <meta name="theme-color" content="#0A0A0D">
+    <meta name="color-scheme" content="dark">
     <style>
-      html,body{margin:0;min-height:100vh;background:#160d30;color:#e8e6f5;
-        font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
-      #boot{display:flex;align-items:center;justify-content:center;min-height:60vh;opacity:.7;font-size:1.1rem}
+      html,body{margin:0;min-height:100vh;background:#0A0A0D;color:#EDE8DF;
+        font-family:Manrope,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+      #boot{display:flex;align-items:center;justify-content:center;min-height:60vh;color:#B3AC9F;font-size:1rem;letter-spacing:.08em}
     </style>
   </head>
   <body>
-    <div id="root"><div id="boot">Loading GameHub…</div></div>
+    <div id="root"><div id="boot">The Rank of Us · loading…</div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

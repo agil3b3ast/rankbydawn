@@ -60,6 +60,7 @@ jobs:
           # public pages, polite rate limits (1.5–2 s between requests)
           METACRITIC_MAX: ${{ vars.METACRITIC_MAX || '400' }}
           OPENCRITIC_PAGES: ${{ vars.OPENCRITIC_PAGES || '60' }}
+          CRITIC_SCRAPING: ${{ vars.CRITIC_SCRAPING || '0' }}
           RAWG_CONCURRENCY: ${{ vars.RAWG_CONCURRENCY || '6' }}
           # 40 min/day = ~1200 min/month: free on public repos and inside the
           # 2000 free minutes of a private one

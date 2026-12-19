@@ -188,18 +188,18 @@ export default function FreePage({ games, allGames, myPlatforms, onGameClick }) 
       </header>
       <nav className="free-jump" aria-label="Sections">
         <a href="#free-keep" onClick={(e) => { e.preventDefault(); document.getElementById('free-keep')?.scrollIntoView({ behavior: 'smooth' }); }}>
-          🎁 Free to keep{giveaways ? ` · ${giveaways.length}` : ''}
+          Free to keep{giveaways ? ` · ${giveaways.length}` : ''}
         </a>
         <a href="#free-play" onClick={(e) => { e.preventDefault(); document.getElementById('free-play')?.scrollIntoView({ behavior: 'smooth' }); }}>
-          🆓 Free to play · {f2p.length}
+          Free to play · {f2p.length}
         </a>
         <a href="#free-recent" onClick={(e) => { e.preventDefault(); document.getElementById('free-recent')?.scrollIntoView({ behavior: 'smooth' }); }}>
-          ✨ Recently free · {recent.length}
+          Recently free · {recent.length}
         </a>
       </nav>
 
       <section id="free-keep" className="free-section">
-        <h2 className="showcase-title">🎁 Free to keep, for a limited time</h2>
+        <h2 className="showcase-title">Free to keep, for a limited time</h2>
         <p className="showcase-subtitle">
           Claim them before the deadline and they stay in your library for good.{' '}
           {live ? <small className="live-dot">live</small> : at ? <small className="muted">list of {fmtDay(at)}</small> : null}
@@ -230,7 +230,7 @@ export default function FreePage({ games, allGames, myPlatforms, onGameClick }) 
 
       <section id="free-play" className="free-section">
         <div className="free-head">
-          <h2 className="showcase-title">🆓 The best free-to-play games right now</h2>
+          <h2 className="showcase-title">The best free-to-play games right now</h2>
           <div className="seg" role="group" aria-label="Sort free-to-play games">
             {Object.entries(F2P_SORTS).map(([k, [label]]) => (
               <button key={k} type="button" className={sort === k ? 'is-on' : ''} aria-pressed={sort === k} onClick={() => { setSort(k); setShown(STEP); }}>
@@ -253,7 +253,7 @@ export default function FreePage({ games, allGames, myPlatforms, onGameClick }) 
       </section>
 
       <section id="free-recent" className="free-section">
-        <h2 className="showcase-title">✨ Recently free</h2>
+        <h2 className="showcase-title">Recently free</h2>
         <p className="showcase-subtitle">Games that dropped their price to free-to-play, and new free-to-play releases of the last four months.</p>
         {recent.length === 0 ? (
           <p className="muted">Nothing new this season.</p>

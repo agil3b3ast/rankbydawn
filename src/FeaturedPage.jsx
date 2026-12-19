@@ -48,25 +48,25 @@ export default function FeaturedPage({ games, onGameClick, onShowAll }) {
 
     return [
       {
-        title: '📈 Trending now',
+        title: 'Trending now',
         subtitle: 'What players are visiting, playing, watching on Twitch and buying right now, favouring new releases',
         color: '#ff8a3d',
         games: pick(safe.filter((g) => g.trend != null).sort((a, b) => b.trend - a.trend))
       },
       {
-        title: '🎮 Most played right now',
+        title: 'Most played right now',
         subtitle: 'Steam’s most played games this week and the most active games across platforms',
         color: '#16f4ff',
         games: pick(released.filter((g) => g.chart || (g.hot ?? 0) >= 97).sort((a, b) => (a.chart ?? 999) - (b.chart ?? 999) || (b.hot ?? 0) - (a.hot ?? 0)))
       },
       {
-        title: '🆕 New releases worth a look',
+        title: 'New releases worth a look',
         subtitle: 'Out in the last 30 days, most talked about first',
         color: '#dfff79',
         games: pick(released.filter((g) => g.releaseDate >= isoOffset(-30) && noticed(g)).sort((a, b) => (b.hot ?? 0) - (a.hot ?? 0) || b.popularity - a.popularity))
       },
       {
-        title: '📅 Coming in the next two weeks',
+        title: 'Coming in the next two weeks',
         color: '#ffd803',
         more: 'upcoming',
         games: pick(
@@ -76,27 +76,27 @@ export default function FeaturedPage({ games, onGameClick, onShowAll }) {
         )
       },
       {
-        title: `🔥 Best of ${year}`,
+        title: `Best of ${year}`,
         subtitle: 'Highest rated games released this year',
         color: '#ff5c8a',
         more: 'rankings',
         games: pick(released.filter((g) => g.rank && g.releaseDate.startsWith(year)).sort((a, b) => rs(b) - rs(a)))
       },
       {
-        title: '🎯 Most anticipated',
+        title: 'Most anticipated',
         subtitle: 'Most wishlisted and followed upcoming games',
         color: '#ff40fd',
         more: 'upcoming',
         games: pick(upcoming.filter((g) => g.hypeIdx != null).sort((a, b) => b.hypeIdx - a.hypeIdx))
       },
       {
-        title: '💸 Great games on sale',
+        title: 'Great games on sale',
         subtitle: 'Steam discounts on games rated 75 or more',
         color: '#beee11',
         games: pick(released.filter((g) => g.discount >= 25 && g.rank && g.rating.score >= 75).sort((a, b) => b.discount * b.rating.score - a.discount * a.rating.score))
       },
       {
-        title: '🆓 Free to play, and worth it',
+        title: 'Free to play, and worth it',
         subtitle: 'The free games people play most right now, weighted by how good they are',
         color: '#5ee6a8',
         more: 'free',
@@ -107,18 +107,18 @@ export default function FeaturedPage({ games, onGameClick, onShowAll }) {
         )
       },
       {
-        title: '🟢 New & coming to Game Pass',
+        title: 'New & coming to Game Pass',
         color: '#38ff7d',
         games: pick(safe.filter((g) => (g.gamePass || []).some((l) => l === 'recentlyAdded' || l === 'comingSoon')).sort((a, b) => (b.hot ?? 0) - (a.hot ?? 0) || b.popularity - a.popularity))
       },
       {
-        title: '💎 Hidden gems',
+        title: 'Hidden gems',
         subtitle: 'Loved by critics and players, but few people know them',
         color: '#9b8cff',
         games: pick(released.filter((g) => g.rank && g.rating.score >= 85 && (g.pop ?? 100) < 60).sort((a, b) => rs(b) - rs(a)))
       },
       {
-        title: '🏆 All-time greats',
+        title: 'All-time greats',
         color: '#ffa94d',
         more: 'rankings',
         games: pick(released.filter((g) => g.rank).sort((a, b) => a.rank - b.rank), 20)

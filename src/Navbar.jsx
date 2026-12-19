@@ -1,4 +1,5 @@
 import React from 'react';
+import { Wordmark } from './Logo';
 
 const TABS = [
   ['featured', 'Home'],
@@ -10,16 +11,17 @@ const TABS = [
 
 // Always-visible tab bar with a search box that works from every page.
 const Navbar = ({ activeTab, setActiveTab, searchQuery, onSearch, total }) => (
-  <nav className="navbar is-primary site-nav" role="navigation" aria-label="main navigation">
+  <nav className="site-nav" role="navigation" aria-label="main navigation">
     <a className="site-brand" href="#/" onClick={(e) => { e.preventDefault(); setActiveTab('featured'); }}>
-      <span role="img" aria-label="controller">🎮</span> <span className="brand-text">GameHub</span>
+      <Wordmark />
     </a>
     <div className="site-tabs">
       {TABS.map(([key, label]) => (
         <a
           key={key}
           href={key === 'featured' ? '#/' : `#/${key}`}
-          className={`navbar-item ${activeTab === key ? 'is-active' : ''}`}
+          className={`navbar-item tab-${key} ${activeTab === key ? 'is-active' : ''}`}
+          aria-current={activeTab === key ? 'page' : undefined}
           onClick={(e) => { e.preventDefault(); setActiveTab(key); }}
         >
           {label}

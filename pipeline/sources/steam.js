@@ -68,10 +68,10 @@ async function fetchDetails(id) {
  * Bulk refresh through the official IStoreBrowseService (no key, 100 apps per
  * call): review summary, price/discount and release status for every app.
  */
-async function fetchQuickBatch(ids) {
+async function fetchQuickBatch(ids, country = 'US') {
   const input = {
     ids: ids.map((appid) => ({ appid })),
-    context: { language: 'english', country_code: 'US' },
+    context: { language: 'english', country_code: country },
     data_request: { include_reviews: true, include_release: true, include_all_purchase_options: true }
   };
   const json = await quickLimit(() =>
@@ -91,6 +91,8 @@ async function fetchQuickBatch(ids) {
       originalPrice: p?.formatted_original_price || null,
       discount: p?.discount_pct || 0,
       isFree: !!it.is_free,
+      cents: p?.final_price_in_cents != null ? Number(p.final_price_in_cents) : null,
+      originalCents: p?.original_price_in_cents != null ? Number(p.original_price_in_cents) : null,
       comingSoon: !!it.release?.is_coming_soon,
       releaseTs: it.release?.steam_release_date || null,
       fetchedAt: Date.now()
@@ -149,6 +151,24 @@ export async function updateSteam(store, candidates, cfg) {
     }
   }
   log(`Steam: bulk refresh ${quickOk}/${allIds.length} apps (reviews, prices)`);
+
+  // 1b) the same in the Italian store: euro prices for European visitors
+  let eurOk = 0;
+  const sellable = allIds.filter((id) => store.steam[id]?.quick?.ok);
+  for (let i = 0; i < sellable.length; i += 100) {
+    if (Date.now() > deadline) break;
+    try {
+      const batch = await fetchQuickBatch(sellable.slice(i, i + 100), 'IT');
+      for (const [id, q] of Object.entries(batch)) {
+        if (!q.ok || !store.steam[id]?.quick) continue;
+        store.steam[id].quick.eur = q.isFree ? { free: true } : q.cents != null ? { cents: q.cents, originalCents: q.originalCents, discount: q.discount } : null;
+        eurOk++;
+      }
+    } catch (err) {
+      log(`Steam: EUR batch failed: ${err.message}`);
+    }
+  }
+  log(`Steam: euro prices for ${eurOk}/${sellable.length} apps`);
 
   // 2) rich details (description, screenshots, trailers) for a prioritised subset
   const now = Date.now();

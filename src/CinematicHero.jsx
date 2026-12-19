@@ -1,5 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
+// small stroke icons for the player controls (no emoji)
+const Icon = ({ d, fill }) => (
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <path d={d} />
+  </svg>
+);
+const PLAY = <Icon d="M4.5 3l8 5-8 5z" fill />;
+const PAUSE = <Icon d="M5 3v10M11 3v10" />;
+const MUTED = <Icon d="M2.5 6h2.5l3.5-3v10L5 10H2.5zM11 6l3.5 4M14.5 6L11 10" />;
+const SOUND = <Icon d="M2.5 6h2.5l3.5-3v10L5 10H2.5zM11 5.5c1 1.3 1 3.7 0 5M12.8 3.8c2 2.3 2 6.1 0 8.4" />;
+
 // Game page header that "plays" the game:
 //  1. a Steam trailer, muted and looping, as soon as the page opens (like a store page);
 //  2. otherwise a slow cross-fading slideshow of artwork and screenshots (Ken Burns);
@@ -181,19 +192,19 @@ export default function CinematicHero({ entry, game }) {
       <figcaption className="hero-controls">
         {mode === 'video' && (
           <>
-            <span className="hero-label">▶ {trailer.name || 'Trailer'}</span>
-            <button type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Play' : 'Pause'}>{paused ? '▶' : '❚❚'}</button>
-            <button type="button" onClick={() => setMuted(!muted)} aria-label={muted ? 'Unmute' : 'Mute'}>{muted ? '🔇' : '🔊'}</button>
+            <span className="hero-label">{trailer.name || 'Trailer'} · muted preview</span>
+            <button type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Play' : 'Pause'}>{paused ? PLAY : PAUSE}</button>
+            <button type="button" onClick={() => setMuted(!muted)} aria-label={muted ? 'Unmute' : 'Mute'}>{muted ? MUTED : SOUND}</button>
           </>
         )}
         {mode === 'slides' && (
-          <button type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Play slideshow' : 'Pause slideshow'}>{paused ? '▶' : '❚❚'}</button>
+          <button type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Play slideshow' : 'Pause slideshow'}>{paused ? PLAY : PAUSE}</button>
         )}
         {mode === 'still' && trailer && !failed && (
-          <button type="button" className="hero-cta" onClick={() => { setAsked(true); setPaused(false); }}>▶ Play trailer</button>
+          <button type="button" className="hero-cta" onClick={() => { setAsked(true); setPaused(false); }}>{PLAY} Play trailer</button>
         )}
         {youtube && mode !== 'youtube' && (
-          <button type="button" className="hero-cta" onClick={() => setWithSound(true)}>🔊 Watch trailer with sound</button>
+          <button type="button" className="hero-cta" onClick={() => setWithSound(true)}>{PLAY} Watch trailer with sound</button>
         )}
         {mode === 'youtube' && (
           <button type="button" onClick={() => setWithSound(false)} aria-label="Close trailer">✕ Close trailer</button>

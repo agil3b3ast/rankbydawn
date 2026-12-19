@@ -24,6 +24,7 @@ import { updateMetacritic, slugFromUrl } from './sources/metacritic.js';
 import { updateOpenCritic } from './sources/opencritic.js';
 import { updatePopularity } from './sources/popularity.js';
 import { updateFreeGames } from './sources/freegames.js';
+import { updateXboxPrices } from './sources/xboxprices.js';
 import { mergeCatalog, toIndexEntry, packIndex } from './merge.js';
 import { computeMetrics } from './metrics.js';
 import { unixToIso, normTitle } from './lib/util.js';
@@ -228,7 +229,9 @@ async function main() {
         log
       })
     );
-  if (want('opencritic'))
+  // Metacritic / OpenCritic pages: off unless CRITIC_SCRAPING=1 (their terms forbid scraping)
+  const scrapeCritics = env.CRITIC_SCRAPING === '1';
+  if (want('opencritic') && scrapeCritics)
     await step(store, 'opencritic', () =>
       updateOpenCritic(store, { archivePages: Number(args['opencritic-pages'] ?? env.OPENCRITIC_PAGES ?? 60), deadline: started + (deadline - started) * 0.3, log })
     );
@@ -240,7 +243,7 @@ async function main() {
         log
       })
     );
-  if (want('metacritic')) {
+  if (want('metacritic') && scrapeCritics) {
     // a first merge tells which games matter and their known Metacritic URLs
     const prelim = mergeCatalog(store);
     computeMetrics(prelim, { history: structuredClone(store.history || {}), popularity: store.popularity });
@@ -251,6 +254,13 @@ async function main() {
         log
       })
     );
+  }
+  if (want('xboxprices')) {
+    const msIds = [
+      ...Object.values(store.igdb).map((g) => g.msIds?.[0]),
+      ...Object.values(store.gamepass?.lists || {}).flat()
+    ].filter(Boolean);
+    await step(store, 'xboxprices', () => updateXboxPrices(store, msIds, { deadline: started + (deadline - started) * 0.8, log }));
   }
   // Steam last: it is the slowest and stops cleanly at the time budget.
   if (want('steam'))

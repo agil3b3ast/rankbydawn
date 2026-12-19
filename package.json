@@ -15,7 +15,6 @@
     "deploy:local": "vite build && node scripts/serve.js"
   },
   "dependencies": {
-    "bulma": "^1.0.0",
     "hls.js": "^1.7.5",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

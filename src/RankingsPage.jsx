@@ -71,7 +71,7 @@ export default function RankingsPage({ games, platforms, genres, onGameClick }) 
   return (
     <div className="container page-container">
       <header className="page-header">
-        <h1>🏆 Rankings</h1>
+        <h1>Rankings</h1>
         <p>
           Critics (Metacritic, OpenCritic, IGDB) and players (Steam, Metacritic users, IGDB, RAWG) averaged into one score.
           Only games with at least 300 player ratings or 8 critic reviews are ranked, and games with fewer ratings are pulled

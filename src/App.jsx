@@ -7,6 +7,8 @@ import AnimatedBg from './AnimatedBg';
 import FeaturedPage from './FeaturedPage';
 import RankingsPage from './RankingsPage';
 import FreePage from './FreePage';
+import DocPage, { DOCS } from './DocPage';
+import { BRAND } from './brand';
 import FilterSortBar from './FilterSortBar';
 import Footer from './Footer';
 import { filterGames, sortGames, onMyPlatforms } from './filters';
@@ -17,7 +19,7 @@ import { useInfinite } from './useInfinite';
 import { num } from './format';
 
 const PAGE_SIZE = 24;
-export const TABS = ['featured', 'upcoming', 'released', 'rankings', 'free', 'search'];
+export const TABS = ['featured', 'upcoming', 'released', 'rankings', 'free', 'search', ...Object.keys(DOCS)];
 const DEFAULT_SORT = { upcoming: 'releaseDate', released: 'releaseDate', search: 'relevance' };
 // Upcoming and Released hide games nobody has heard of unless asked.
 const defaultFilters = (tab) => (tab === 'upcoming' || tab === 'released' ? { notable: true } : {});
@@ -112,6 +114,10 @@ function App() {
     setSort(DEFAULT_SORT[activeTab] || 'releaseDate');
   }, [activeTab]);
 
+  useEffect(() => {
+    if (!modalId && !DOCS[activeTab]) document.title = `${BRAND.name} — every game, measured`;
+  }, [activeTab, modalId]);
+
   const setActiveTab = useCallback((tab) => {
     window.location.hash = tab === 'featured' ? '/' : `/${tab}`;
     setActiveTabState(tab);
@@ -187,15 +193,16 @@ function App() {
       <AnimatedBg />
       <Navbar activeTab={activeTab} setActiveTab={setActiveTab} searchQuery={searchQuery} onSearch={onGlobalSearch} total={games.length} />
       <main className="site-main">
-        {loading && <div className="status-message"><span className="spinner" /> Loading {meta?.totalGames ? num(meta.totalGames) : ''} games…</div>}
+        {loading && !DOCS[activeTab] && <div className="status-message"><span className="spinner" /> Loading {meta?.totalGames ? num(meta.totalGames) : ''} games…</div>}
         {error && <div className="status-message is-error">Could not load the catalog ({error}).</div>}
-        {ready && activeTab !== 'search' && <MyPlatforms value={myPlatforms} onChange={setMyPlatforms} />}
+        {DOCS[activeTab] && <DocPage page={activeTab} />}
+        {ready && activeTab !== 'search' && !DOCS[activeTab] && <MyPlatforms value={myPlatforms} onChange={setMyPlatforms} />}
         {ready && !complete && activeTab !== 'featured' && (
           <div className="status-message small"><span className="spinner" /> Showing the {num(games.length)} most popular games, the full catalogue is still loading…</div>
         )}
         {ready && activeTab === 'featured' && (
           <>
-            <HeroSection meta={meta} totalGames={games.length} onSearch={onGlobalSearch} />
+            <HeroSection meta={meta} totalGames={games.length} games={myGames} onSearch={onGlobalSearch} onGameClick={openGame} onShowAll={setActiveTab} />
             <FeaturedPage games={myGames} onGameClick={openGame} onShowAll={setActiveTab} />
           </>
         )}
@@ -236,7 +243,7 @@ function App() {
           </div>
         )}
       </main>
-      <Footer meta={meta} />
+      <Footer meta={meta} onNavigate={setActiveTab} />
       <GameModal gameId={modalId} indexEntry={byId.get(modalId)} open={!!modalId} onClose={closeGame} byId={byId} onOpen={openGame} />
     </>
   );

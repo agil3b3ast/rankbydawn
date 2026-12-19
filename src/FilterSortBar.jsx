@@ -16,7 +16,7 @@ export default function FilterSortBar({ platforms, genres, years, onFilter, filt
         {searchQuery !== null && (
           <input
             type="search"
-            placeholder="🔍 Filter by name…"
+            placeholder="Filter by name…"
             value={searchQuery || ''}
             onChange={(e) => onSearch(e.target.value)}
             className="filter-input"
@@ -31,7 +31,7 @@ export default function FilterSortBar({ platforms, genres, years, onFilter, filt
           {sorts.map((k) => <option value={k} key={k}>Sort: {SORTS[k]}</option>)}
         </select>
         <button type="button" className={`filter-more ${open || extra ? 'is-on' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open}>
-          ⚙ More filters{extra ? ` (${extra})` : ''}
+          More filters{extra ? ` · ${extra}` : ''}
         </button>
         <label className="filter-check" title="Hide games almost nobody has rated, followed or reviewed">
           <input type="checkbox" checked={!!filters.notable} onChange={(e) => set('notable', e.target.checked)} /> Known games only
@@ -66,15 +66,15 @@ export default function FilterSortBar({ platforms, genres, years, onFilter, filt
             value={filters.price || ''}
             className="filter-select yellow"
             aria-label="Price"
-            title="Current Steam price (US store, USD). Games not sold on Steam have no price here, except free-to-play ones."
+            title="Today's lowest price in euro on the Italian Steam store or Xbox Store. PlayStation and Nintendo prices are not available: use the Allkeyshop link on the game page."
           >
-            <option value="">Any price (Steam US, $)</option>
+            <option value="">Any price (€, Steam / Xbox IT)</option>
             {Object.entries(PRICE_BANDS).map(([k, [label]]) => <option value={k} key={k}>{label}</option>)}
           </select>
-          <select onChange={(e) => set('crack', e.target.value)} value={filters.crack || ''} className="filter-select lime" aria-label="PC crack status">
-            <option value="">PC crack: any</option>
-            {['cracked', 'uncracked', 'protected', 'weak-drm', 'drm-free', 'online', 'unknown'].map((k) => (
-              <option value={k} key={k}>{CRACK_LABELS[k].icon} {CRACK_LABELS[k].label}</option>
+          <select onChange={(e) => set('crack', e.target.value)} value={filters.crack || ''} className="filter-select lime" aria-label="PC DRM and protection">
+            <option value="">PC DRM: any</option>
+            {['protected', 'weak-drm', 'drm-free', 'online'].map((k) => (
+              <option value={k} key={k}>{CRACK_LABELS[k].label}</option>
             ))}
           </select>
           <label className="filter-check">

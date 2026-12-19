@@ -15,7 +15,7 @@ async function getJson(path) {
 // plain entries ({ id, name, releaseDate, rating: { score, ... }, ... }).
 const LONG_KEYS = {
   h: 'hype', po: 'popularity', rs: 'rankScore', cf: 'conf', pp: 'pop', hi: 'hypeIdx', t: 'trend', ho: 'hot',
-  ch: 'chart', r: 'rank', k: 'crack', dv: 'denuvo', pr: 'price', dc: 'discount', gp: 'gamePass', a: 'isAAA', x: 'adult', ea: 'earlyAccess', rm: 'remake', f: 'f2p', wf: 'wentFree', pl: 'playing'
+  ch: 'chart', r: 'rank', k: 'crack', dv: 'denuvo', pr: 'price', dc: 'discount', gp: 'gamePass', a: 'isAAA', x: 'adult', ea: 'earlyAccess', rm: 'remake', f: 'f2p', wf: 'wentFree', pl: 'playing', e: 'eur', ex: 'eurXbox', ec: 'eurCut'
 };
 const PRECISION = { m: 'month', q: 'quarter', y: 'year', t: 'tba' };
 
@@ -87,14 +87,15 @@ export const GAMEPASS_LABELS = {
   leavingSoon: 'Leaving Game Pass'
 };
 
+// DRM & protection status (PC). Factual wording: we report, we never promote circumvention.
 export const CRACK_LABELS = {
-  cracked: { icon: '🔓', label: 'Cracked', className: 'crack-cracked', hint: 'Confirmed: a working crack exists' },
-  uncracked: { icon: '🔒', label: 'Not cracked', className: 'crack-uncracked', hint: 'Confirmed: tracked and still uncracked' },
-  protected: { icon: '🛡', label: 'Denuvo', className: 'crack-protected', hint: 'Denuvo protection, no crack confirmed' },
-  'weak-drm': { icon: '🔑', label: 'Steam DRM only', className: 'crack-weak', hint: 'Only Steam DRM: usually cracked within days (inferred)' },
-  'drm-free': { icon: '🕊', label: 'DRM-free', className: 'crack-drm-free', hint: 'DRM-free on GOG: nothing to crack' },
-  online: { icon: '🌐', label: 'Online / F2P', className: 'crack-online', hint: 'Free-to-play or online-only: no crack needed' },
-  unreleased: { icon: '⏳', label: 'Not released', className: 'crack-unreleased', hint: 'Not out yet' },
-  unknown: { icon: '❔', label: 'No data', className: 'crack-unknown', hint: 'Not tracked by our sources yet' },
-  'n/a': { icon: '🎮', label: 'No PC version', className: 'crack-unknown', hint: 'Console-only: PC cracks do not apply' }
+  cracked: { label: 'Cracked', short: 'Cracked', className: 'crack-cracked', hint: 'Public reports say the protection has been circumvented' },
+  uncracked: { label: 'Not cracked', short: 'Uncracked', className: 'crack-uncracked', hint: 'Tracked by GameStatus: protection not circumvented so far' },
+  protected: { label: 'Denuvo', short: 'Denuvo', className: 'crack-protected', hint: 'Ships with Denuvo anti-tamper' },
+  'weak-drm': { label: 'Steam DRM only', short: 'Steam DRM', className: 'crack-weak', hint: 'Only Steam’s own DRM, no third-party protection declared' },
+  'drm-free': { label: 'DRM-free', short: 'DRM-free', className: 'crack-drm-free', hint: 'Sold DRM-free on GOG' },
+  online: { label: 'Online / free-to-play', short: 'Online', className: 'crack-online', hint: 'Free-to-play or online-only' },
+  unreleased: { label: 'Not released', short: 'Soon', className: 'crack-unreleased', hint: 'Not out yet on PC' },
+  unknown: { label: 'No data', short: 'No data', className: 'crack-unknown', hint: 'Not tracked by our sources yet' },
+  'n/a': { label: 'No PC version', short: 'Console', className: 'crack-unknown', hint: 'Console-only' }
 };

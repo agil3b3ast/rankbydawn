@@ -5,6 +5,9 @@ import { releaseLabel, fmtDate, fmtDateTime, num, yearOf, scoreWords } from './f
 import { MetricsPanel, CrackPanel } from './MetricsPanel';
 import { ScoreBadge } from './Badges';
 import LiveDeals from './LiveDeals';
+import { keyShopLinks } from './monetization';
+import { fmtEur } from './filters';
+import { BRAND } from './brand';
 
 function FieldRow({ label, value }) {
   if (value == null || value === '' || (Array.isArray(value) && !value.length)) return null;
@@ -23,8 +26,9 @@ function LinkButtons({ title, links }) {
       <strong className="link-block-title">{title}</strong>
       <div className="link-buttons">
         {links.map((link) => (
-          <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" className="link-button" title={link.title}>
-            {link.icon && <span>{link.icon}</span>} {link.name}
+          <a key={link.url} href={link.url} target="_blank" rel={link.affiliate ? 'sponsored noopener noreferrer' : 'noopener noreferrer'} className="link-button" title={link.title}>
+            {link.name}
+            {link.affiliate && <span className="aff" title="Affiliate link: we may earn a small commission, at no extra cost to you">AD</span>}
           </a>
         ))}
       </div>
@@ -60,7 +64,7 @@ function Screenshots({ screenshots }) {
   if (!screenshots?.length) return null;
   return (
     <div className="modal-section">
-      <h2>📸 Screenshots</h2>
+      <h2>Screenshots</h2>
       <div className="screenshot-strip">
         {screenshots.map((src, i) => (
           <img key={src} src={thumbOf(src)} alt={`Screenshot ${i + 1}`} loading="lazy" decoding="async" onClick={() => setSelected(i)} onError={(e) => (e.currentTarget.style.display = 'none')} />
@@ -137,7 +141,7 @@ function Videos({ videos }) {
   if (!yt.length && !steam.length) return null;
   return (
     <div className="modal-section">
-      <h2>📺 Trailers & videos</h2>
+      <h2>Trailers & videos</h2>
       <div className="video-grid">
         {yt.map((v) => <YouTubeVideo key={v.id} video={v} />)}
         {steam.map((v) => (
@@ -163,7 +167,7 @@ function ReleaseDates({ dates }) {
   if (list.length === 1 && !list[0].kind) return null; // already in the header
   return (
     <div className="modal-section">
-      <h2>📅 Release dates</h2>
+      <h2>Release dates</h2>
       <ul className="release-rows">
         {list.map((r) => (
           <li key={`${r.date}${r.kind}`}>
@@ -182,7 +186,7 @@ function SimilarGames({ ids, byId, onOpen }) {
   if (!list.length) return null;
   return (
     <div className="modal-section">
-      <h2>🎯 If you like this game</h2>
+      <h2>If you like this game</h2>
       <div className="similar-strip">
         {list.map((g) => (
           <button key={g.id} className="similar-card" onClick={() => onOpen(g)}>
@@ -203,7 +207,7 @@ function Requirements({ req }) {
   if (!req?.minimum) return null;
   return (
     <details className="modal-section requirements">
-      <summary><h2>🖥 PC system requirements</h2></summary>
+      <summary><h2>PC system requirements</h2></summary>
       <div className="req-cols">
         <div><h3>Minimum</h3><p>{req.minimum}</p></div>
         {req.recommended && <div><h3>Recommended</h3><p>{req.recommended}</p></div>}
@@ -218,29 +222,23 @@ const shouting = (t) => {
   return letters.length > 80 && letters.replace(/[^A-Z]/g, '').length / letters.length > 0.5;
 };
 
-// Official stores, plus Allkeyshop to compare key prices across resellers (not for free games).
+// Official stores first, then key price comparison (never for free games).
 function buyLinks(game) {
-  const links = game.stores.map((s) => ({ ...s, icon: '🛒' }));
-  if (game.price !== 'Free' && !game.f2p)
-    links.push({
-      name: 'Compare key prices · Allkeyshop',
-      url: `https://www.allkeyshop.com/blog/products/?search_name=${encodeURIComponent(game.name)}`,
-      icon: '🔑',
-      title: 'Price comparison of official stores and key resellers. Resellers can be cheaper: check the seller rating and the region of the key.'
-    });
+  const links = game.stores.map((s) => ({ ...s }));
+  if (game.price !== 'Free' && !game.f2p) links.push(...keyShopLinks(game.name));
   return links;
 }
 
 function usefulLinks(game) {
   const q = encodeURIComponent(game.name);
   const links = [
-    { name: 'YouTube', url: `https://www.youtube.com/results?search_query=${q}+trailer`, icon: '📺' },
-    { name: 'HowLongToBeat', url: `https://howlongtobeat.com/?q=${q}`, icon: '⏱' },
-    { name: 'IsThereAnyDeal', url: `https://isthereanydeal.com/search/?q=${q}`, icon: '💸' }
+    { name: 'YouTube', url: `https://www.youtube.com/results?search_query=${q}+trailer`, icon: '' },
+    { name: 'HowLongToBeat', url: `https://howlongtobeat.com/?q=${q}`, icon: '' },
+    { name: 'IsThereAnyDeal', url: `https://isthereanydeal.com/search/?q=${q}`, icon: '' }
   ];
-  if (!game.links?.metacritic) links.push({ name: 'Metacritic', url: `https://www.metacritic.com/search/${q}/`, icon: '⭐' });
-  if (!game.links?.opencritic) links.push({ name: 'OpenCritic', url: `https://opencritic.com/search?q=${q}`, icon: '📰' });
-  if (game.platforms?.includes('PC')) links.push({ name: 'PCGamingWiki', url: `https://www.pcgamingwiki.com/w/index.php?search=${q}`, icon: '🛠' });
+  if (!game.links?.metacritic) links.push({ name: 'Metacritic', url: `https://www.metacritic.com/search/${q}/`, icon: '' });
+  if (!game.links?.opencritic) links.push({ name: 'OpenCritic', url: `https://opencritic.com/search?q=${q}`, icon: '' });
+  if (game.platforms?.includes('PC')) links.push({ name: 'PCGamingWiki', url: `https://www.pcgamingwiki.com/w/index.php?search=${q}`, icon: '' });
   return links;
 }
 
@@ -270,12 +268,12 @@ function GameHead({ g, game }) {
           <span className="fact">
             {game?.fullRelease ? (
               <>
-                📅 In early access since {fmtDate(g.releaseDate)}
+                In early access since {fmtDate(g.releaseDate)}
                 <small> · full release {releaseLabel(game.fullRelease.date, game.fullRelease.precision)}</small>
               </>
             ) : (
               <>
-                📅 {released ? 'Released ' : 'Release: '}
+                {released ? 'Released ' : 'Release: '}
                 {releaseLabel(g.releaseDate, g.releaseDatePrecision)}
                 {earlyAccess && <small> (early access {fmtDate(earlyAccess)})</small>}
               </>
@@ -286,21 +284,26 @@ function GameHead({ g, game }) {
               <ScoreBadge score={score} conf={game?.metrics?.confidence ?? g.conf} size="sm" /> {scoreWords(score)}
             </span>
           )}
-          {!g.price && g.f2p && <span className="fact">💲 Free to play</span>}
-          {g.price && (
+          {!g.price && g.f2p && <span className="fact">Free to play</span>}
+          {g.price === 'Free' && (
             <span className="fact">
-              💲 {g.price === 'Free' ? (g.wentFree ? `Free to play since ${fmtDate(g.wentFree.since || g.wentFree)}${g.wentFree.was ? ` (was ${g.wentFree.was})` : ''}` : 'Free to play') : `${g.price} on Steam`}
-              {g.discount > 0 && <small> −{g.discount}%{g.originalPrice ? `, was ${g.originalPrice}` : ''}</small>}
+              {g.wentFree ? `Free to play since ${fmtDate(g.wentFree.since || g.wentFree)}${g.wentFree.was ? ` (was ${g.wentFree.was})` : ''}` : 'Free to play'}
             </span>
           )}
+          {g.price !== 'Free' && !g.f2p && (game?.pricesEur ? Object.entries(game.pricesEur) : g.eur != null ? [[g.eurXbox ? 'xbox' : 'steam', { cents: g.eur, discount: g.eurCut }]] : []).map(([store, p]) => (
+            <span className="fact" key={store} title="Today's price in the Italian store">
+              {fmtEur(p.cents)} on {store === 'xbox' ? 'Xbox Store' : 'Steam'}
+              {p.discount > 0 && <small> −{p.discount}%{p.originalCents ? `, was ${fmtEur(p.originalCents)}` : ''}</small>}
+            </span>
+          ))}
           {(g.gamePass || []).map((l) => <span key={l} className="fact gp">{GAMEPASS_LABELS[l] || l}</span>)}
           {(ageRatings.PEGI || ageRatings.ESRB) && (
-            <span className="fact">{/18|^M$|AO/.test(`${ageRatings.PEGI || ''} ${ageRatings.ESRB || ''}`) ? '🔞' : '👪'} {[ageRatings.PEGI && `PEGI ${ageRatings.PEGI}`, ageRatings.ESRB && `ESRB ${ageRatings.ESRB}`].filter(Boolean).join(' · ')}</span>
+            <span className="fact">{/18|^M$|AO/.test(`${ageRatings.PEGI || ''} ${ageRatings.ESRB || ''}`) ? '' : ''} {[ageRatings.PEGI && `PEGI ${ageRatings.PEGI}`, ageRatings.ESRB && `ESRB ${ageRatings.ESRB}`].filter(Boolean).join(' · ')}</span>
           )}
           {c && crack.status !== 'n/a' && (
-            <span className={`fact crack-fact ${c.className}`} title={c.hint}>{c.icon} {c.label}</span>
+            <span className={`fact crack-fact ${c.className}`} title={`DRM & protection: ${c.hint}`}><i className="dot" aria-hidden="true" /> {c.label}</span>
           )}
-          {!released && g.hype > 0 && <span className="fact">🔥 {num(g.hype)} following</span>}
+          {!released && g.hype > 0 && <span className="fact">{num(g.hype)} following</span>}
         </div>
       </div>
     </div>
@@ -342,7 +345,7 @@ const GameModal = ({ gameId, indexEntry, open, onClose, byId, onOpen }) => {
   useEffect(() => {
     if (!open || !name) return;
     const prev = document.title;
-    document.title = `${name} – GameHub`;
+    document.title = `${name} – ${BRAND.name}`;
     return () => {
       document.title = prev;
     };
@@ -377,26 +380,26 @@ const GameModal = ({ gameId, indexEntry, open, onClose, byId, onOpen }) => {
                   <MetricsPanel game={game} released={released} />
                   {onPc && released && g.price !== 'Free' && !g.f2p && <LiveDeals steamId={game.steamId} name={game.name} />}
                   {onPc && <CrackPanel crack={game.crack} />}
-                  <LinkButtons title="🛒 Where to buy" links={buyLinks(game)} />
+                  <LinkButtons title="Where to buy" links={buyLinks(game)} />
                   <Videos videos={game.videos || []} />
                   <Screenshots screenshots={game.images?.screenshots} />
                   {about && (
                     <div className="modal-section description">
-                      <h2>📖 About</h2>
+                      <h2>About</h2>
                       <p>{about}</p>
                     </div>
                   )}
                   <ReleaseDates dates={game.releaseDates} />
                   {game.dlcs?.length > 0 && (
                     <div className="modal-section">
-                      <h2>🧩 Expansions & DLC</h2>
+                      <h2>Expansions & DLC</h2>
                       <ul className="dlc-list">{game.dlcs.map((d) => <li key={d}>{d}</li>)}</ul>
                     </div>
                   )}
                   <SimilarGames ids={game.similar} byId={byId} onOpen={onOpen} />
                   <Requirements req={game.requirements} />
                   <div className="modal-section content modal-info">
-                    <h2>ℹ️ Details</h2>
+                    <h2>Details</h2>
                     <FieldRow label="Developer" value={game.developers} />
                     <FieldRow label="Publisher" value={game.publishers} />
                     <FieldRow label="Series" value={game.franchises} />
@@ -406,8 +409,8 @@ const GameModal = ({ gameId, indexEntry, open, onClose, byId, onOpen }) => {
                     <FieldRow label="Themes" value={game.themes} />
                     <FieldRow label="Age rating" value={Object.entries(game.ageRatings || {}).map(([k, v]) => `${k} ${v}`)} />
                   </div>
-                  <LinkButtons title="🌐 Official links" links={game.websites.map((w) => ({ name: w.label, url: w.url, icon: '🔗' }))} />
-                  <LinkButtons title="🔎 More about this game" links={usefulLinks(game)} />
+                  <LinkButtons title="Official links" links={game.websites.map((w) => ({ name: w.label, url: w.url, icon: '' }))} />
+                  <LinkButtons title="More about this game" links={usefulLinks(game)} />
                   <div className="meta-info">
                     <p className="field-row">
                       <strong>Data from</strong>

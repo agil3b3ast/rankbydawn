@@ -62,13 +62,13 @@ export function MetricsPanel({ game, released }) {
   const chart = m.chart;
   return (
     <div className="modal-section metrics-panel">
-      <h2>📊 Scores</h2>
+      <h2>Scores</h2>
       {m.hub ? (
         <div className="metrics-head">
           <ScoreBadge score={m.hub} conf={m.confidence} size="xl" />
           <div className="metrics-head-text">
             <strong>
-              {scoreWords(m.hub)} · GameHub Score {m.hub}
+              {scoreWords(m.hub)} · score {m.hub}
             </strong>
             <span>
               {m.critic != null && m.user != null
@@ -124,18 +124,18 @@ export function CrackPanel({ crack }) {
   const c = CRACK_LABELS[crack.status] || CRACK_LABELS.unknown;
   let text;
   if (crack.status === 'cracked')
-    text = crack.daysToCrack === 0 ? `Cracked on release day (${fmtDate(crack.crackDate)}).` : crack.daysToCrack <= 1 ? `Cracked on ${fmtDate(crack.crackDate)}, at launch.` : `Cracked on ${fmtDate(crack.crackDate)}, ${num(crack.daysToCrack)} days after release.`;
-  else if (crack.status === 'uncracked') text = `No crack after ${num(crack.daysUncracked)} day${crack.daysUncracked === 1 ? '' : 's'} on sale.${crack.note ? ` ${crack.note}.` : ''}`;
+    text = crack.daysToCrack <= 1 ? `Protection reported circumvented at launch (${fmtDate(crack.crackDate)}).` : `Protection reported circumvented on ${fmtDate(crack.crackDate)}, ${num(crack.daysToCrack)} days after release.`;
+  else if (crack.status === 'uncracked') text = `Protection not circumvented after ${num(crack.daysUncracked)} day${crack.daysUncracked === 1 ? '' : 's'} on sale.${crack.note ? ` ${crack.note}.` : ''}`;
   else if (crack.status === 'unreleased') text = crack.note ? `${crack.note}.` : 'The PC version is not out yet.';
   else text = `${crack.note || c.hint}.`;
-  const drm = [crack.denuvo && 'Denuvo', crack.drm && !/denuvo/i.test(crack.drm) && crack.drm, crack.hypervisor && 'Hypervisor bypass only', crack.offlineActivation && 'Limited offline activations', crack.launcher && `Requires ${crack.launcher}`]
+  const drm = [crack.denuvo && 'Denuvo', crack.drm && !/denuvo/i.test(crack.drm) && crack.drm, crack.offlineActivation && 'Limited offline activations', crack.launcher && `Requires ${crack.launcher}`]
     .filter(Boolean)
     .filter((v, i, a) => a.indexOf(v) === i);
   return (
     <div className="modal-section crack-panel">
-      <h2>🛡 PC crack & DRM</h2>
+      <h2>DRM & protection (PC)</h2>
       <p className={`crack-line ${c.className}`}>
-        <span className="crack-icon">{c.icon}</span>
+        <span className="crack-icon dot" aria-hidden="true" />
         <span>
           <strong>{c.label}.</strong> {text}
         </span>
@@ -143,9 +143,10 @@ export function CrackPanel({ crack }) {
       {drm.length > 0 && <p className="crack-drm">Protection: {drm.join(' · ')}</p>}
       {crack.source && (
         <p className="crack-source">
-          {crack.source === 'inferred' ? 'Inferred from store and DRM data, not a confirmed crack report.' : `Source: ${crack.source}.`}
+          {crack.source === 'inferred' ? 'Inferred from store and DRM data.' : `Source: ${crack.source}.`}
         </p>
       )}
+      <p className="crack-source">Facts only: we never link to pirated copies or circumvention tools. Please buy the games you play.</p>
     </div>
   );
 }

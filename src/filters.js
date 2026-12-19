@@ -28,13 +28,12 @@ export const PLATFORM_FAMILIES = {
 export const onMyPlatforms = (g, mine) =>
   !mine?.length || mine.some((f) => (f === 'Game Pass' ? g.gamePass?.length : g.platforms.some(PLATFORM_FAMILIES[f] || (() => false))));
 
-/** Current price in USD (Steam US store), 0 when free, null when unknown (not on Steam). */
+/** Today's lowest price in euro (Italian Steam store or Xbox Store), 0 when free, null when unknown. */
 export function priceOf(g) {
-  if (g.price === 'Free' || (!g.price && g.f2p)) return 0;
-  if (!g.price) return null;
-  const v = Number(String(g.price).replace(/[^0-9.]/g, ''));
-  return Number.isFinite(v) ? v : null;
+  if (g.price === 'Free' || g.f2p) return 0;
+  return g.eur != null ? g.eur / 100 : null;
 }
+export const fmtEur = (cents) => `€${(cents / 100).toFixed(2)}`;
 export const isFree = (g) => priceOf(g) === 0;
 
 /**
@@ -55,11 +54,11 @@ export function playInterest(g) {
 /** Price bands of the list filter: [label, min (inclusive), max (exclusive)]. */
 export const PRICE_BANDS = {
   free: ['Free', 0, 0.001],
-  u5: ['Under $5', 0.001, 5],
-  '5-15': ['$5 – $15', 5, 15],
-  '15-30': ['$15 – $30', 15, 30],
-  '30-60': ['$30 – $60', 30, 60],
-  '60+': ['$60 and more', 60, Infinity]
+  u5: ['Under €5', 0.001, 5],
+  '5-15': ['€5 – €15', 5, 15],
+  '15-30': ['€15 – €30', 15, 30],
+  '30-60': ['€30 – €60', 30, 60],
+  '60+': ['€60 and more', 60, Infinity]
 };
 const inBand = (g, band) => {
   const b = PRICE_BANDS[band];
