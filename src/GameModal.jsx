@@ -375,7 +375,7 @@ const GameModal = ({ gameId, indexEntry, open, onClose, byId, onOpen }) => {
               {game && (
                 <>
                   <MetricsPanel game={game} released={released} />
-                  {onPc && released && <LiveDeals steamId={game.steamId} name={game.name} />}
+                  {onPc && released && g.price !== 'Free' && !g.f2p && <LiveDeals steamId={game.steamId} name={game.name} />}
                   {onPc && <CrackPanel crack={game.crack} />}
                   <LinkButtons title="🛒 Where to buy" links={buyLinks(game)} />
                   <Videos videos={game.videos || []} />

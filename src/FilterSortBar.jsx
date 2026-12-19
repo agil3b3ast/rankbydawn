@@ -68,7 +68,7 @@ export default function FilterSortBar({ platforms, genres, years, onFilter, filt
             aria-label="Price"
             title="Current Steam price (US store, USD). Games not sold on Steam have no price here, except free-to-play ones."
           >
-            <option value="">Any price</option>
+            <option value="">Any price (Steam US, $)</option>
             {Object.entries(PRICE_BANDS).map(([k, [label]]) => <option value={k} key={k}>{label}</option>)}
           </select>
           <select onChange={(e) => set('crack', e.target.value)} value={filters.crack || ''} className="filter-select lime" aria-label="PC crack status">

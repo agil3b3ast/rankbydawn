@@ -6,6 +6,18 @@ import { isFree, isNotable, rankScoreOf, playInterest } from './filters';
 import { normalizeGiveaway } from '../pipeline/lib/giveaways.js';
 import { normTitle } from '../pipeline/lib/util.js';
 
+// the catalogue has a few duplicates (same game listed twice by IGDB): keep the best-known one
+function dedupe(list) {
+  const best = new Map();
+  for (const g of list) {
+    const k = normTitle(g.name);
+    if (!best.has(k) || g.popularity > best.get(k).popularity) best.set(k, g);
+  }
+  return [...best.values()];
+}
+// enough people played it for a ranking by score or date to mean something
+const hasAudience = (g) => g.rating.count >= 300 || g.playing || ((g.hot ?? 0) >= 95 && g.rating.count >= 50);
+
 // Free games in one place:
 //  1. free to keep for a limited time (GamerPower live, daily copy as fallback; Epic's next games)
 //  2. the free-to-play games most worth playing right now
@@ -24,6 +36,12 @@ const FAMILY = [
 const familyOf = (store) => FAMILY.find(([re]) => re.test(store))?.[1] || 'PC';
 
 const fmtDay = (iso) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+// Epic gives exact times: "today, 17:00" / "Sat 20 Dec, 17:00" in the visitor's time zone
+const fmtStart = (iso) => {
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? `today, ${time}` : `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${time}`;
+};
 function endsLabel(ends) {
   if (!ends) return 'No deadline announced';
   if (ends.length > 10) {
@@ -82,7 +100,7 @@ function GiveawayCard({ item, game, onGameClick, upcoming }) {
         <p className="giveaway-meta">
           {item.worth && <span>Worth <s>{item.worth}</s></span>}
           {upcoming ? (
-            <span className="giveaway-when">Free from {fmtDay(item.starts)}</span>
+            <span className="giveaway-when">Free from {fmtStart(item.starts)}</span>
           ) : (
             <span className={`giveaway-when ${urgent ? 'is-urgent' : ''}`}>{ends}</span>
           )}
@@ -144,7 +162,9 @@ export default function FreePage({ games, allGames, myPlatforms, onGameClick }) 
   const epicMystery = (epic || []).filter((e) => e.when === 'next' && /^mystery game/i.test(e.title)).length;
 
   const f2p = useMemo(
-    () => games.filter((g) => isFree(g) && !g.adult && g.releaseDate && g.releaseDate <= today && isNotable(g)).sort(F2P_SORTS[sort][1]),
+    () =>
+      dedupe(games.filter((g) => isFree(g) && !g.adult && g.releaseDate && g.releaseDate <= today && isNotable(g) && (sort === 'now' || hasAudience(g))))
+        .sort(F2P_SORTS[sort][1]),
     [games, sort, today]
   );
   const recent = useMemo(() => {

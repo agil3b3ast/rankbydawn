@@ -457,7 +457,8 @@ function toUnified(w, steam, quick, steamId, store, now) {
     msId: w.msId || null,
     price,
     // free-to-play: Steam says so, or (games not sold on Steam, e.g. Fortnite) RAWG tags it
-    f2p: price === 'Free' || (!price && (rawg?.f2p || (rawg?.tags || []).some((t) => /^free to play$/i.test(t)) || KNOWN_F2P.has(normTitle(name)))),
+    // (a game with a Steam page and no price is usually delisted, not free: there only Steam decides)
+    f2p: price === 'Free' || (!price && (KNOWN_F2P.has(normTitle(name)) || (!steamId && (rawg?.f2p || (rawg?.tags || []).some((t) => /^free to play$/i.test(t)))))),
     wentFree: quick?.wentFree || null,
     originalPrice: quick?.discount ? quick.originalPrice : steam?.price?.discount ? steam.price.initial : null,
     discount,
@@ -478,7 +479,7 @@ const KNOWN_F2P = new Set(
     'Fortnite', 'League of Legends', 'Valorant', 'Rocket League', 'Honkai: Star Rail', 'Genshin Impact', 'Zenless Zone Zero',
     'Wuthering Waves', 'Hearthstone', 'Teamfight Tactics', 'Legends of Runeterra', 'Fall Guys', 'Roblox', 'Pokémon Unite',
     'Brawl Stars', 'Clash Royale', 'Clash of Clans', 'MultiVersus', 'eFootball', 'Call of Duty: Warzone', 'Overwatch 2',
-    'Marvel Snap', 'Splitgate 2', 'Smite 2', 'Infinity Nikki', 'Honkai Impact 3rd'
+    'Marvel Snap', 'Splitgate 2', 'Smite 2', 'Infinity Nikki', 'Honkai Impact 3rd', 'Rec Room', 'Krunker'
   ].map(normTitle)
 );
 
@@ -544,6 +545,8 @@ export function toIndexEntry(g) {
   if (g.inEarlyAccess) e.ea = true;
   if (g.remake) e.remake = g.remake;
   if (g.f2p) e.f2p = true;
+  // IGDB "playing" rank across platforms: the most-played signal for games not on Steam's chart
+  if (g.signals?.pop?.playing <= 200) e.playing = g.signals.pop.playing;
   if (g.wentFree) e.wentFree = g.wentFree.since;
   return e;
 }
@@ -553,7 +556,7 @@ export function toIndexEntry(g) {
 // index-entry shape, so the UI never sees the packed form.
 const PACK_KEYS = {
   hype: 'h', popularity: 'po', rankScore: 'rs', conf: 'cf', pop: 'pp', hypeIdx: 'hi', trend: 't', hot: 'ho',
-  chart: 'ch', rank: 'r', crack: 'k', denuvo: 'dv', price: 'pr', discount: 'dc', gamePass: 'gp', isAAA: 'a', adult: 'x', ea: 'ea', remake: 'rm', f2p: 'f', wentFree: 'wf'
+  chart: 'ch', rank: 'r', crack: 'k', denuvo: 'dv', price: 'pr', discount: 'dc', gamePass: 'gp', isAAA: 'a', adult: 'x', ea: 'ea', remake: 'rm', f2p: 'f', wentFree: 'wf', playing: 'pl'
 };
 const PRECISION_CODE = { month: 'm', quarter: 'q', year: 'y', tba: 't' };
 

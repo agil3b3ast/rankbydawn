@@ -47,7 +47,8 @@ export function playInterest(g) {
   // not sold on Steam (Fortnite, LoL…): review counts miss most players, so use the
   // cross-platform popularity percentile instead
   if (!g.price && g.pop != null) reach = Math.max(reach, g.pop - 5);
-  const chart = g.chart ? 10 * (1 - Math.min(g.chart, 100) / 100) : 0;
+  // Steam's most-played chart, or IGDB's most-played across platforms (Fortnite, LoL…)
+  const chart = Math.max(g.chart ? 10 * (1 - Math.min(g.chart, 100) / 100) : 0, g.playing ? 10 * (1 - Math.min(g.playing, 100) / 100) : 0);
   return 0.3 * (g.hot ?? 0) + 0.35 * reach + 0.35 * (g.rating.score || 55) + chart;
 }
 
@@ -114,6 +115,7 @@ export const SORTS = {
   user: 'Players’ favourites',
   deal: 'Best deals',
   price: 'Price (low to high)',
+  priceHigh: 'Price (high to low)',
   name: 'Name (A–Z)'
 };
 
@@ -130,6 +132,7 @@ export function sortGames(games, sortField, dir = 'desc') {
     hype: (a, b) => (b.hypeIdx ?? -1) - (a.hypeIdx ?? -1) || b.hype - a.hype,
     // unknown prices last; same price: best ranked first
     price: (a, b) => (priceOf(a) ?? 1e9) - (priceOf(b) ?? 1e9) || rankScoreOf(b) - rankScoreOf(a),
+    priceHigh: (a, b) => (priceOf(b) ?? -1) - (priceOf(a) ?? -1) || rankScoreOf(b) - rankScoreOf(a),
     deal: (a, b) => (b.discount || 0) * (b.rating.score || 50) - (a.discount || 0) * (a.rating.score || 50)
   }[sortField];
   return by ? [...games].sort(by) : games;

@@ -706,3 +706,8 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #3b1a8a55, transpar
   .free-timeline img, .free-timeline .ft-img { width: 56px; height: 32px; }
   .seg button { padding: 6px 9px; font-size: .84em; }
 }
+/* phones: giveaways scroll sideways so the free-to-play list stays close */
+@media (max-width: 600px) {
+  .giveaway-grid { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 78%; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+  .giveaway { scroll-snap-align: start; }
+}

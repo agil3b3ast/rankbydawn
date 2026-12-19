@@ -224,7 +224,7 @@ function App() {
                 searchQuery={activeTab === 'search' ? null : searchQuery}
                 onSearch={setSearchQuery}
                 resultCount={filteredGames.length}
-                sorts={activeTab === 'upcoming' ? ['releaseDate', 'hype', 'popularity', 'name'] : activeTab === 'search' ? ['relevance', 'score', 'popularity', 'releaseDate', 'price', 'name'] : ['releaseDate', 'score', 'trend', 'popularity', 'critic', 'user', 'deal', 'price', 'name']}
+                sorts={activeTab === 'upcoming' ? ['releaseDate', 'hype', 'popularity', 'name'] : activeTab === 'search' ? ['relevance', 'score', 'popularity', 'releaseDate', 'price', 'priceHigh', 'name'] : ['releaseDate', 'score', 'trend', 'popularity', 'critic', 'user', 'deal', 'price', 'priceHigh', 'name']}
                 tab={activeTab}
               />
             )}

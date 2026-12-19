@@ -15,7 +15,7 @@ async function getJson(path) {
 // plain entries ({ id, name, releaseDate, rating: { score, ... }, ... }).
 const LONG_KEYS = {
   h: 'hype', po: 'popularity', rs: 'rankScore', cf: 'conf', pp: 'pop', hi: 'hypeIdx', t: 'trend', ho: 'hot',
-  ch: 'chart', r: 'rank', k: 'crack', dv: 'denuvo', pr: 'price', dc: 'discount', gp: 'gamePass', a: 'isAAA', x: 'adult', ea: 'earlyAccess', rm: 'remake', f: 'f2p', wf: 'wentFree'
+  ch: 'chart', r: 'rank', k: 'crack', dv: 'denuvo', pr: 'price', dc: 'discount', gp: 'gamePass', a: 'isAAA', x: 'adult', ea: 'earlyAccess', rm: 'remake', f: 'f2p', wf: 'wentFree', pl: 'playing'
 };
 const PRECISION = { m: 'month', q: 'quarter', y: 'year', t: 'tba' };
 
