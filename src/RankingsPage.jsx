@@ -73,9 +73,9 @@ export default function RankingsPage({ games, platforms, genres, onGameClick }) 
       <header className="page-header">
         <h1>Rankings</h1>
         <p>
-          Critics (Metacritic, OpenCritic, IGDB) and players (Steam, Metacritic users, IGDB, RAWG) averaged into one score.
-          Only games with at least 300 player ratings or 8 critic reviews are ranked, and games with fewer ratings are pulled
-          towards the average, so a handful of perfect votes can’t beat a proven classic.
+          Critics (Metacritic, OpenCritic, IGDB) and players (Steam, IGDB, RAWG) averaged into one score.
+          Only games with at least 300 player ratings or 8 critic reviews are ranked. Games with fewer ratings are pulled
+          towards the average; new releases can start high and settle as reviews come in.
         </p>
       </header>
       <FilterSortBar

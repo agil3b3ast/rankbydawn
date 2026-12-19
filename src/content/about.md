@@ -6,7 +6,7 @@ One number per game, built from what critics and players actually said, weighted
 
 | Part | How it is made |
 |---|---|
-| **Critics** | Metascore (via RAWG and Steam) and IGDB critic ratings, weighted by the number of reviews. At least 5 reviews are needed. |
+| **Critics** | Metascore and OpenCritic average (as published on Wikidata, RAWG and Steam) and IGDB critic ratings, weighted by the number of reviews. At least 5 reviews are needed. |
 | **Players** | Steam reviews (corrected so that a handful of positive votes cannot beat thousands), plus RAWG and IGDB player ratings, weighted by the number of votes. |
 | **Score** | 50% critics + 50% players, or the only side available. |
 | **Confidence** | Grows with the number of votes and reviews. With little evidence the score ring is dashed; with almost none, or before release, there is no score at all. |

@@ -6,7 +6,7 @@ _Last updated: 19 December 2026_
 > **ADV · Affiliate link** — if you buy through this link we may earn a small commission, at no extra cost to you. It never affects scores or rankings.
 
 ## How the site is funded
-The Rank of Us is free. To cover costs and time, some links to stores and price-comparison sites are **affiliate links** (currently: Allkeyshop and Instant Gaming (not active yet: until they are, no link on this site earns anything)). If you click one and buy something, the store pays us a commission. The price you pay is the same.
+The Rank of Us is free. To cover costs and time, some links to stores and price-comparison sites can be **affiliate links**. {{AFFILIATE_STATUS}}
 
 ## What this does **not** change
 - Scores, rankings, "trending", "free games" and DRM information are calculated automatically from public data. **No one can pay to change them**, and affiliate commissions are not a factor.
@@ -21,6 +21,6 @@ The Rank of Us is free. To cover costs and time, some links to stores and price-
 Some price-comparison results include unofficial key resellers. Read the "Key resellers" note in the Terms before buying.
 
 ## Donations
-You can support the project via (no donation link is active yet). Donations are voluntary, give no extra features or influence over content, and are not refundable except as required by law.
+{{DONATE_STATUS}}
 
 Questions: {{PUBLIC_CONTACT}}

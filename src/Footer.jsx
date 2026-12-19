@@ -51,7 +51,7 @@ export default function Footer({ meta, onNavigate }) {
       <div className="footer-legal">
         <p>
           Game data provided by <a href="https://www.igdb.com" {...ext}>IGDB.com</a> · data and images from <a href="https://rawg.io" {...ext}>RAWG</a> · Steam data via the{' '}
-          <a href="https://store.steampowered.com" {...ext}>Steam</a> store · Metascores via RAWG and Steam (<a href="https://www.metacritic.com" {...ext}>Metacritic</a>) · DRM info from{' '}
+          <a href="https://store.steampowered.com" {...ext}>Steam</a> store · critic scores from <a href="https://www.metacritic.com" {...ext}>Metacritic</a> and <a href="https://opencritic.com" {...ext}>OpenCritic</a> via RAWG, Steam and <a href="https://www.wikidata.org" {...ext}>Wikidata</a> · DRM info from{' '}
           <a href="https://gamestatus.info" {...ext}>GameStatus</a> · Game Pass and Xbox prices from <a href="https://www.xbox.com" {...ext}>Xbox</a> · live prices by{' '}
           <a href="https://www.cheapshark.com" {...ext}>CheapShark</a> · giveaways by <a href="https://www.gamerpower.com" {...ext}>GamerPower</a>.
         </p>

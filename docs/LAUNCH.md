@@ -32,28 +32,38 @@ Poi *Actions → Update catalog & deploy → Run workflow* (togli la spunta "fet
 
 | Ordine | Programma | Variabile | Cosa compare sul sito |
 | --- | --- | --- | --- |
-| 1 | **Ko-fi** (gratis; Ko-fi non trattiene nulla sulle donazioni, restano le commissioni di PayPal o Stripe; ko-fi.com → Sign up) | `DONATE_URL` = `https://ko-fi.com/<tuo-nome>` | link "Support" nel footer |
-| 2 | **Allkeyshop affiliate** (iscrizione sul loro sito, sezione affiliazione; pagamento per clic/vendita) | `ALLKEYSHOP_TEMPLATE` = il tuo link affiliato con `{q}` al posto del nome del gioco, es. `https://www.allkeyshop.com/blog/products/?search_name={q}&…` | il link "Compare key prices" nelle schede dei giochi a pagamento diventa affiliato, con l'etichetta "AD" |
-| 3 | **Instant Gaming** (programma affiliati/referral nel tuo account) | `INSTANT_GAMING_IGR` = il codice dopo `igr=` | un link "Key price · Instant Gaming" con etichetta "AD" |
+| 1 | **Ko-fi** (gratis; ko-fi.com → Sign up, collega PayPal o Stripe. **Importante:** i nuovi account partono in modalità "Standard", che trattiene il 5% anche sulle donazioni: nelle impostazioni del piano scegli "Ko-fi Free" (0% sulle donazioni singole). Restano le commissioni PayPal/Stripe, circa 3% + 0,30 €) | `DONATE_URL` = `https://ko-fi.com/<tuo-nome>` | link "Support The Rank of Us" nel footer |
+| 2 | **Allkeyshop affiliate** (iscrizione su affiliate.allkeyshop.com; accettano blog e siti specializzati, l'approvazione non è garantita. Usa solo il **link** di tracciamento, mai il widget: è uno script di terzi) | `ALLKEYSHOP_TEMPLATE` = il tuo link affiliato con `{q}` al posto del nome del gioco, es. `https://www.allkeyshop.com/blog/products/?search_name={q}&…`. Deve iniziare con `https://www.allkeyshop.com/` e contenere `{q}`, altrimenti il sito lo ignora senza avvisare | il link "Compare key prices" nelle schede dei giochi a pagamento diventa affiliato, con l'etichetta "ADV" |
+| 3 | **Instant Gaming** (referral dal tuo account: prima verifica percentuale e modalità di pagamento, credito sul sito o prelievo) | `INSTANT_GAMING_IGR` = solo il codice dopo `igr=` (lettere, numeri, `-`, `_`), non il link intero | un link "Key price · Instant Gaming" con etichetta "ADV" |
+
+La pagina *Affiliate disclosure* si aggiorna da sola: elenca i programmi e il link donazioni davvero attivi.
+**Dopo** il rebuild apri un gioco a pagamento: accanto a "Compare key prices · Allkeyshop" deve comparire "ADV";
+nel footer deve comparire "Support The Rank of Us". Se non compare, il valore è stato rifiutato: ricontrollane il formato.
 
 Regole già rispettate dal codice e da non cambiare:
 
 - **niente** codice affiliato proprio su Steam, GOG, Epic, Fanatical, Green Man Gaming, Gamesplanet, IndieGala:
   i termini di CheapShark lo vietano per i negozi che traccia;
-- i link affiliati hanno `rel="sponsored"`, l'etichetta "AD" e la pagina *Affiliate disclosure*;
+- i link affiliati hanno `rel="sponsored"`, l'etichetta "ADV" e la pagina *Affiliate disclosure*;
 - i partner non influenzano punteggi né classifiche;
 - nessun cookie, nessuno script di terzi, nessun link a pagamento sui giochi gratuiti.
 
-Rimandati (più complicati o rischiosi per un sito appena nato): banner pubblicitari (AdSense: servono traffico,
-banner cookie e consenso), Amazon, programmi diretti dei negozi.
+Aspettative realistiche: con pochi visitatori i guadagni sono vicini a zero (circa 0–2 €/mese a 1.000 visite,
+3–25 € a 10.000, 20–100 € a 50.000). Le donazioni sono irregolari.
+
+Rimandati (più complicati o rischiosi per un sito appena nato): banner pubblicitari (AdSense o network gaming:
+sensati da ~50.000 visite/mese; richiedono banner cookie, consenso e una nuova privacy policy), Amazon,
+programmi diretti dei negozi, sponsorizzazioni etichettate "Sponsored" (da ~100.000 visite/mese).
 
 ## 4. Fisco e obblighi (Italia)
 
 - I guadagni (donazioni e commissioni) vanno dichiarati. Con piccole somme occasionali di solito sono "redditi
   diversi" nella dichiarazione dei redditi; se diventano continuativi serve la partita IVA. **Chiedi a un
   commercialista** prima di superare qualche centinaio di euro.
-- Appena il sito guadagna: aggiungi nome e un contatto email nella pagina *Terms* (obbligo informativo, art. 7
-  D.Lgs. 70/2003). Oggi il contatto è il profilo GitHub e la pagina issues.
+- Nome ed email del gestore (Privacy e Terms; per la privacy serve un contatto privato, e appena il sito guadagna
+  è anche un obbligo informativo, art. 7 D.Lgs. 70/2003): variabili `OPERATOR_NAME` (es. `Mario Rossi`) e
+  `CONTACT_EMAIL` (meglio un indirizzo dedicato, es. un Gmail creato apposta). Finché sono vuote le pagine indicano
+  il profilo GitHub e la pagina issues.
 
 ## 5. Rischi aperti
 

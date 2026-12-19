@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { renderMarkdown } from './markdown';
 import { BRAND } from './brand';
+import { MONETIZATION } from './monetization';
 import about from './content/about.md?raw';
 import privacy from './content/privacy.md?raw';
 import terms from './content/terms.md?raw';
@@ -17,9 +18,19 @@ const ISSUES = 'https://github.com/agil3b3ast/therankofus/issues';
 const FILL = {
   OPERATOR: name ? `${name}, Italy (GitHub: @agil3b3ast)` : 'The maintainer of this site (GitHub: @agil3b3ast), Italy',
   CONTACT: email ? `[${email}](mailto:${email})` : `[GitHub issues](${ISSUES}) (please do not post personal data there: ask for a private channel and we will provide one)`,
-  PUBLIC_CONTACT: `[GitHub issues](${ISSUES})`
+  PUBLIC_CONTACT: `[GitHub issues](${ISSUES})`,
+  // the disclosure always matches what the build really has switched on
+  AFFILIATE_STATUS: (() => {
+    const on = [MONETIZATION.allkeyshopTemplate && 'Allkeyshop', MONETIZATION.instantGamingIgr && 'Instant Gaming'].filter(Boolean);
+    return on.length
+      ? `Active affiliate programmes: **${on.join('** and **')}**. If you click one of these links and buy something, the store pays us a commission. The price you pay is the same.`
+      : 'Right now **no affiliate programme is active**: no link on this site earns us anything.';
+  })(),
+  DONATE_STATUS: MONETIZATION.donateUrl
+    ? `You can support the project here: [${MONETIZATION.donateUrl.replace(/^https:\/\//, '')}](${MONETIZATION.donateUrl}). Donations are voluntary, give no extra features or influence over content, and are not refundable except as required by law.`
+    : 'No donation link is active right now.'
 };
-const fill = (md) => md.replace(/\{\{(OPERATOR|CONTACT|PUBLIC_CONTACT)\}\}/g, (m, k) => FILL[k]);
+const fill = (md) => md.replace(/\{\{(OPERATOR|CONTACT|PUBLIC_CONTACT|AFFILIATE_STATUS|DONATE_STATUS)\}\}/g, (m, k) => FILL[k]);
 
 const TITLES = { about: 'How the score works', privacy: 'Privacy', terms: 'Terms', credits: 'Credits', disclosure: 'Affiliate disclosure' };
 

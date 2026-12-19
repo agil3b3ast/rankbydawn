@@ -34,6 +34,7 @@ Il sito legge file JSON statici:
 | **Steam** | API pubbliche dello store | recensioni, prezzi e sconti per *tutti* i giochi ogni giorno (in blocco); classifica "più giocati" con picco giocatori; descrizione, screenshot, video, requisiti, avvisi DRM (Denuvo) per ~450 giochi/giorno | ~1 richiesta / 1,6 s |
 | **RAWG** | API con chiave (`RAWG_API_KEY`, `RAWG_API_BASE`) | voti e distribuzione, Metascore per piattaforma, stati dei giocatori (finito/abbandonato), tempo di gioco, tag | 600 richieste/giorno, 6 in parallelo (oltre, RAWG risponde 503); l'archivio viene percorso a rotazione |
 | **GameStatus** | feed JSON pubblici + scheda per gioco | stato crack (data, giorni dall'uscita), protezioni (Denuvo, hypervisor, attivazione offline), follower | ~1 req/s, 400 schede/giorno; ogni gioco ricontrollato ogni 7–90 giorni |
+| **Wikidata** | SPARQL pubblico, CC0 | voti Metacritic e OpenCritic con numero di recensioni, collegati per ID IGDB o Steam (~20.000 giochi): copre anche le esclusive console | 1 richiesta al giorno |
 | **Metacritic / OpenCritic** | pagine pubbliche | **disattivati di default** (`CRITIC_SCRAPING=1` per riattivarli): i termini d'uso vietano lo scraping. Il Metascore arriva comunque via RAWG e Steam | — |
 | **Steam (prezzi €)** | API store, `country_code=IT` | prezzo in euro, sconto, prezzo pieno per tutti i giochi in vendita | in blocco, insieme ai prezzi USA |
 | **Xbox Store** | catalogo pubblico `displaycatalog` (`market=IT`) | prezzo in euro dei giochi Xbox (utile per gli esclusivi console) | blocchi da 20 ID, 1 richiesta / 0,4 s |
@@ -73,12 +74,12 @@ Per ogni gioco PC il sito riporta fatti, incrociando GameStatus, Steam, GOG e IG
 
 | Stato | Quando |
 | --- | --- |
-| Cracked | GameStatus riporta che la protezione è stata aggirata (con la data) |
-| Not cracked | GameStatus segue il gioco e la protezione regge (da quanti giorni) |
+| DRM bypassed | GameStatus riporta che la protezione è stata aggirata (con la data) |
+| DRM intact | GameStatus segue il gioco e la protezione regge (da quanti giorni) |
 | Denuvo | Steam dichiara Denuvo |
 | Steam DRM only | nessuna protezione di terze parti dichiarata |
 | DRM-free | in vendita su GOG senza DRM |
-| Online | free-to-play o solo online |
+| F2P / online | free-to-play o solo online |
 | Not released / No data / Console | uscita PC futura, nessuna informazione, nessuna versione PC |
 
 ## Ricerca e liste

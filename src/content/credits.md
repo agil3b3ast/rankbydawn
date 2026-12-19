@@ -9,7 +9,9 @@ The Rank of Us is built on open data and public services. Thank you to all of th
 | [Steam](https://store.steampowered.com) | Reviews, prices (US and Italian store), most-played chart, descriptions, screenshots, trailers and DRM notices. Not endorsed by Valve. |
 | [Xbox](https://www.xbox.com/xbox-game-pass) | Game Pass catalogue and Xbox Store prices. |
 | [GameStatus](https://gamestatus.info) | DRM and protection status of PC games. |
-| [Metacritic](https://www.metacritic.com) | Metascores, as published through the RAWG and Steam APIs. |
+| [Metacritic](https://www.metacritic.com) | Metascores, as published through the RAWG and Steam APIs and on Wikidata. |
+| [OpenCritic](https://opencritic.com) | Top Critic Average and "% recommended", as published on Wikidata. |
+| [Wikidata](https://www.wikidata.org) | Review-aggregator scores and number of reviews (CC0, public domain). |
 | [CheapShark](https://www.cheapshark.com) | Live PC prices and the lowest price ever. Deal links go through CheapShark. |
 | [GamerPower](https://www.gamerpower.com) | Live list of free-to-keep giveaways. |
 | [Epic Games Store](https://store.epicgames.com/free-games) | This week's and next week's free games. |

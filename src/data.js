@@ -90,8 +90,8 @@ export const GAMEPASS_LABELS = {
 
 // DRM & protection status (PC). Factual wording: we report, we never promote circumvention.
 export const CRACK_LABELS = {
-  cracked: { label: 'Cracked', short: 'Cracked', className: 'crack-cracked', hint: 'Public reports say the protection has been circumvented' },
-  uncracked: { label: 'Not cracked', short: 'Uncracked', className: 'crack-uncracked', hint: 'Tracked by GameStatus: protection not circumvented so far' },
+  cracked: { label: 'DRM bypassed', short: 'Bypassed', className: 'crack-cracked', hint: 'Public reports say the protection has been circumvented' },
+  uncracked: { label: 'DRM intact', short: 'Intact', className: 'crack-uncracked', hint: 'Tracked by GameStatus: protection not circumvented so far' },
   protected: { label: 'Denuvo', short: 'Denuvo', className: 'crack-protected', hint: 'Ships with Denuvo anti-tamper' },
   'weak-drm': { label: 'Steam DRM only', short: 'Steam DRM', className: 'crack-weak', hint: 'Only Steam’s own DRM, no third-party protection declared' },
   'drm-free': { label: 'DRM-free', short: 'DRM-free', className: 'crack-drm-free', hint: 'Sold DRM-free on GOG' },

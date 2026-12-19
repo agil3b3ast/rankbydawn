@@ -38,7 +38,7 @@ const HeroSection = ({ meta, totalGames, games = [], onSearch, onGameClick, onSh
         <h1 className="hero-title">
           Every game. <span>Measured.</span>
         </h1>
-        <p className="hero-sub">Critics, players and prices from eight sources, merged into one score you can trust.</p>
+        <p className="hero-sub">Critics and players from eight sources, merged into one score. Prices, free games and DRM alongside.</p>
         <div className="hero-actions">
           <form
             className="hero-search"

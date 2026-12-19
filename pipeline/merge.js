@@ -459,7 +459,7 @@ function toUnified(w, steam, quick, steamId, store, now) {
     genres,
     tags,
     themes: igdb?.themes || [],
-    adult: isAdult(igdb, rawg),
+    adult: isAdult(igdb, rawg, name),
     remake: { 8: 'Remake', 9: 'Remaster', 10: 'Expanded edition', 11: 'Port' }[igdb?.gameType] || null,
     gameModes: igdb?.modes || [],
     perspectives: igdb?.perspectives || [],
@@ -519,11 +519,14 @@ const CRACK_CODES = Object.fromEntries(['cracked', 'uncracked', 'drm-free', 'unr
 // Adult-only (erotic) games are hidden from the home page and default lists.
 // Only strong signals count: plenty of mainstream games carry a "Nudity" tag.
 const ADULT_TAGS = new Set(['hentai', 'porn', 'erotic', 'adult-game', 'sex-game', 'porn-game', 'for-adults-only', 'giantess-hentai']);
-export function isAdult(igdb, rawg) {
+// titles that leave no doubt, for games no source has tagged yet
+const ADULT_TITLE = /\b(hentai|nsfw|lewd|porn\w*|erotic\w*|uncensored|busty|peeping|strip poker|nude\w*)\b/i;
+export function isAdult(igdb, rawg, name = "") {
   if ((igdb?.themes || []).includes('Erotic')) return true;
   // RAWG's "Adults Only" is unreliable (Helldivers 2, Ghost of Yotei...): only the official ESRB AO counts
   if (/^AO$/i.test(igdb?.ageRatings?.ESRB || '')) return true;
-  return (rawg?.tags || []).some((t) => ADULT_TAGS.has(String(t).toLowerCase()));
+  if ((rawg?.tags || []).some((t) => ADULT_TAGS.has(String(t).toLowerCase()))) return true;
+  return ADULT_TITLE.test(name || igdb?.name || rawg?.name || "");
 }
 
 // labels stored by older fetches ("XBOX", "NGC") → readable names

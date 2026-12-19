@@ -10,7 +10,7 @@ The Rank of Us is an independent, free information site about video games: aggre
 ## 2. Not affiliated with anyone
 The Rank of Us is an independent project. It is **not affiliated with, endorsed or sponsored by** any game publisher, developer, platform or store, including Valve/Steam, Microsoft/Xbox, Epic Games, Metacritic, OpenCritic, IGDB/Twitch, RAWG, GameStatus, CheapShark or GamerPower.
 
-**The name "The Rank of Us" is a play on words. This site is not affiliated with, endorsed by or connected to Sony Interactive Entertainment, Naughty Dog or "The Last of Us"®, which are trademarks of their respective owners.**
+**This site is not affiliated with, endorsed by or connected to Sony Interactive Entertainment, Naughty Dog or "The Last of Us"®, which are trademarks of their respective owners.**
 
 All game titles, cover art, screenshots, trailers, logos and trademarks belong to their respective owners and are shown only to identify and discuss the games. If you are a rights holder and want something removed, write to {{CONTACT}}: we will act promptly.
 
