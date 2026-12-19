@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import CinematicHero from './CinematicHero';
 import { loadGame, SOURCE_LABELS, GAMEPASS_LABELS, CRACK_LABELS, todayIso } from './data';
 import { releaseLabel, fmtDate, fmtDateTime, num, yearOf, scoreWords } from './format';
 import { MetricsPanel, CrackPanel } from './MetricsPanel';
@@ -354,11 +355,7 @@ const GameModal = ({ gameId, indexEntry, open, onClose, byId, onOpen }) => {
           {!g && !error && <p className="status-message small">Loading…</p>}
           {g && (
             <>
-              {(g.images?.background || g.image) && (
-                <figure className="modal-hero">
-                  <img src={g.images?.background || g.image} alt="" onError={(e) => (e.currentTarget.parentNode.style.display = 'none')} />
-                </figure>
-              )}
+              <CinematicHero entry={g} game={game} />
               <GameHead g={g} game={game} />
               {!game && !error && <p className="status-message small">Loading details…</p>}
               {game && (
