@@ -45,7 +45,15 @@ function normalizeDetails(id, d) {
     recommendations: d.recommendations?.total || 0,
     website: d.website || null,
     controllerSupport: d.controller_support || null,
-    requiredAge: Number(d.required_age) || 0
+    requiredAge: Number(d.required_age) || 0,
+    drmNotice: d.drm_notice || null,
+    requirements: d.pc_requirements?.minimum
+      ? {
+          minimum: stripHtml(d.pc_requirements.minimum).replace(/^Minimum:\s*/i, '').slice(0, 1200),
+          recommended: stripHtml(d.pc_requirements.recommended || '').replace(/^Recommended:\s*/i, '').slice(0, 1200) || null
+        }
+      : null,
+    extAccount: d.ext_user_account_notice || null
   };
 }
 
@@ -134,11 +142,13 @@ export async function updateSteam(store, candidates, cfg) {
     .filter((c) => {
       const rec = store.steam[c.steamId];
       if (!rec?.fetchedAt) return true;
+      if (rec.ok && !('drmNotice' in rec)) return true; // fetched before DRM notices were stored
       return now - rec.fetchedAt > maxAgeMs(c.releaseDate) * (rec.ok ? 1 : 4);
     })
     .sort((a, b) => {
-      const na = store.steam[a.steamId]?.fetchedAt ? 0 : 1;
-      const nb = store.steam[b.steamId]?.fetchedAt ? 0 : 1;
+      const fresh = (r) => (r?.fetchedAt && (!r.ok || 'drmNotice' in r) ? 0 : 1);
+      const na = fresh(store.steam[a.steamId]);
+      const nb = fresh(store.steam[b.steamId]);
       return nb - na || b.priority - a.priority; // never-fetched first, then priority
     })
     .slice(0, cfg.max);

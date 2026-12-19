@@ -1,5 +1,5 @@
 import React from 'react';
-import { releaseLabel } from './format';
+import { releaseLabel, compact, yearOf } from './format';
 import { ScoreBadge, CrackBadge } from './Badges';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -35,22 +35,29 @@ const GameCard = ({ game, onClick }) => {
       <div className="card-body">
         <h3 className="card-title">{game.name}</h3>
         <p className="card-meta">
+          {!upcoming && yearOf(game.releaseDate) && <span className="card-year">{yearOf(game.releaseDate)}</span>}
+          {game.earlyAccess === true && <span className="card-ea">Early access</span>}
           {genre && <span className="card-genre">{genre}</span>}
-          {game.platforms?.length > 0 && <span className="card-platforms">{game.platforms.slice(0, 3).join(' · ')}</span>}
         </p>
+        {game.platforms?.length > 0 && (
+          <p className="card-platforms">
+            {game.platforms.slice(0, 4).join(' · ')}
+            {game.platforms.length > 4 ? ` +${game.platforms.length - 4}` : ''}
+          </p>
+        )}
       </div>
       <footer className="card-foot">
         <span>
-          {game.rating?.count > 0
-            ? `🌟 ${game.rating.count.toLocaleString()}`
-            : game.hype > 0
-              ? `🔥 ${game.hype} hyped`
-              : upcoming
-                ? '⏳ Coming soon'
-                : '🌟 No ratings yet'}
+          {upcoming
+            ? game.hype > 0
+              ? `🔥 ${compact(game.hype)} following`
+              : 'Coming soon'
+            : game.rating?.count > 0
+              ? `${compact(game.rating.count)} ratings`
+              : 'No ratings yet'}
         </span>
-        {game.crack && <CrackBadge status={game.crack} denuvo={game.denuvo} compact />}
-        <span>{game.price ? game.price : genre || 'Game'}</span>
+        {game.crack && game.crack !== 'unreleased' && <CrackBadge status={game.crack} denuvo={game.denuvo} compact />}
+        {game.price && <span className="card-price" title={game.price === 'Free' ? 'Free to play' : 'Steam price (US store)'}>{game.price === 'Free' ? 'Free' : game.price}</span>}
       </footer>
     </article>
   );

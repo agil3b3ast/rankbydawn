@@ -7,8 +7,9 @@
 //   node pipeline/run.js --igdb-max=2000 --steam-max=50   # quick local test
 //
 // Env: IGDB_CLIENT_ID, IGDB_CLIENT_SECRET (required for IGDB), RAWG_API_KEY, RAWG_API_BASE,
-//      STEAM_MAX_APPS (default 450), RAWG_MAX_REQUESTS (default 300),
-//      GAMESTATUS_MAX_LOOKUPS (default 400), TIME_BUDGET_MIN (default 45),
+//      STEAM_MAX_APPS (default 450), RAWG_MAX_REQUESTS (default 3000), RAWG_CONCURRENCY (6),
+//      GAMESTATUS_MAX_LOOKUPS (default 400), METACRITIC_MAX (default 400),
+//      OPENCRITIC_PAGES (default 60), TIME_BUDGET_MIN (default 45),
 //      DATA_STORE_DIR, SITE_DATA_DIR
 
 import fs from 'node:fs';
@@ -19,7 +20,10 @@ import { updateRawg } from './sources/rawg.js';
 import { updateSteam } from './sources/steam.js';
 import { updateGameStatus } from './sources/gamestatus.js';
 import { updateGamePass } from './sources/gamepass.js';
-import { mergeCatalog, toIndexEntry } from './merge.js';
+import { updateMetacritic, slugFromUrl } from './sources/metacritic.js';
+import { updateOpenCritic } from './sources/opencritic.js';
+import { updatePopularity } from './sources/popularity.js';
+import { mergeCatalog, toIndexEntry, packIndex } from './merge.js';
 import { computeMetrics } from './metrics.js';
 import { unixToIso } from './lib/util.js';
 
@@ -95,6 +99,26 @@ function gameStatusCandidates(store) {
     }));
 }
 
+function metacriticCandidates(games) {
+  // every game with some audience, most followed first; recent ones re-checked weekly
+  const today = Date.now();
+  return games
+    .filter((g) => g.releaseDate && g.releaseDatePrecision === 'day' && Date.parse(g.releaseDate) <= today && g.metrics?.engagement > 0)
+    .map((g) => {
+      const age = (today - Date.parse(g.releaseDate)) / 86400000;
+      return {
+        uid: g.id,
+        name: g.name,
+        year: Number(g.releaseDate.slice(0, 4)),
+        urlSlug: slugFromUrl(g.links?.metacritic),
+        recent: age < 120,
+        priority: g.metrics.engagement * (age < 120 ? 20 : 1)
+      };
+    });
+}
+
+const TOP_INDEX_SIZE = 4000;
+
 function writeSite(games, store) {
   const gamesDir = path.join(SITE_DIR, 'games');
   fs.rmSync(gamesDir, { recursive: true, force: true });
@@ -104,7 +128,11 @@ function writeSite(games, store) {
   for (const g of games) fs.writeFileSync(path.join(gamesDir, `${g.id}.json`), JSON.stringify(g));
 
   const index = games.map(toIndexEntry);
-  fs.writeFileSync(path.join(SITE_DIR, 'index.json'), JSON.stringify(index));
+  fs.writeFileSync(path.join(SITE_DIR, 'index.json'), JSON.stringify(packIndex(index)));
+  // A small first-paint index: the games people are most likely to look for.
+  // The browser shows these at once and swaps in the full catalogue when it arrives.
+  const top = index.filter((e, i) => i < TOP_INDEX_SIZE || (e.trend ?? 0) >= 85 || (e.hot ?? 0) >= 85 || (e.hypeIdx ?? 0) >= 70 || (e.rank && e.rank <= 2000));
+  fs.writeFileSync(path.join(SITE_DIR, 'index-top.json'), JSON.stringify(packIndex(top)));
 
   const bySource = {};
   for (const g of games) for (const s of g.metadata.dataSources) bySource[s] = (bySource[s] || 0) + 1;
@@ -123,8 +151,8 @@ function writeSite(games, store) {
     )
   };
   fs.writeFileSync(path.join(SITE_DIR, 'meta.json'), JSON.stringify(meta, null, 2));
-  const mb = (fs.statSync(path.join(SITE_DIR, 'index.json')).size / 1048576).toFixed(1);
-  log(`Site data: ${games.length} games, index.json ${mb} MB → ${SITE_DIR}`);
+  const mb = (f) => (fs.statSync(path.join(SITE_DIR, f)).size / 1048576).toFixed(1);
+  log(`Site data: ${games.length} games, index.json ${mb('index.json')} MB, index-top.json ${top.length} games ${mb('index-top.json')} MB → ${SITE_DIR}`);
   return meta;
 }
 
@@ -141,25 +169,45 @@ async function main() {
         log
       })
     );
+  if (want('popularity'))
+    await step(store, 'popularity', () =>
+      updatePopularity(store, { clientId: env.IGDB_CLIENT_ID || env.CLIENT_ID, clientSecret: env.IGDB_CLIENT_SECRET || env.CLIENT_SECRET, log })
+    );
   if (want('gamepass')) await step(store, 'gamepass', () => updateGamePass(store, { log }));
   if (want('rawg'))
     await step(store, 'rawg', () =>
       updateRawg(store, {
         apiKey: env.RAWG_API_KEY,
         baseUrl: env.RAWG_API_BASE,
-        maxRequests: Number(args['rawg-max'] || env.RAWG_MAX_REQUESTS || 300),
-        concurrency: Number(env.RAWG_CONCURRENCY || 3),
+        maxRequests: Number(args['rawg-max'] || env.RAWG_MAX_REQUESTS || 3000),
+        concurrency: Number(env.RAWG_CONCURRENCY || 6),
         log
       })
+    );
+  if (want('opencritic'))
+    await step(store, 'opencritic', () =>
+      updateOpenCritic(store, { archivePages: Number(args['opencritic-pages'] ?? env.OPENCRITIC_PAGES ?? 60), deadline: started + (deadline - started) * 0.3, log })
     );
   if (want('gamestatus'))
     await step(store, 'gamestatus', () =>
       updateGameStatus(store, gameStatusCandidates(store), {
         maxLookups: Number(args['gamestatus-max'] ?? env.GAMESTATUS_MAX_LOOKUPS ?? 400),
-        deadline: started + (deadline - started) * 0.6, // leave time for Steam
+        deadline: started + (deadline - started) * 0.5, // leave time for Metacritic and Steam
         log
       })
     );
+  if (want('metacritic')) {
+    // a first merge tells which games matter and their known Metacritic URLs
+    const prelim = mergeCatalog(store);
+    computeMetrics(prelim, { history: structuredClone(store.history || {}), popularity: store.popularity });
+    await step(store, 'metacritic', () =>
+      updateMetacritic(store, metacriticCandidates(prelim), {
+        max: Number(args['metacritic-max'] ?? env.METACRITIC_MAX ?? 400),
+        deadline: started + (deadline - started) * 0.75,
+        log
+      })
+    );
+  }
   // Steam last: it is the slowest and stops cleanly at the time budget.
   if (want('steam'))
     await step(store, 'steam', () =>
@@ -168,7 +216,7 @@ async function main() {
 
   const games = mergeCatalog(store);
   const m = computeMetrics(games, store);
-  log(`Metrics: ${m.ranked} ranked games, ${m.withTrend} with a 7-day trend, calibrated: ${m.calibrated.join(", ") || "none"}`);
+  log(`Metrics: ${m.ranked} ranked games, ${m.withTrend} with a trend`);
   store.meta.runs = [...(store.meta.runs || []), { at: new Date().toISOString(), games: games.length }].slice(-60);
   const size = saveStore(store);
   log(`Store saved (${(size / 1048576).toFixed(1)} MB gz)`);

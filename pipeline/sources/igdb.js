@@ -32,7 +32,8 @@ const FIELDS = [
   'cover.image_id', 'artworks.image_id', 'screenshots.image_id', 'videos.video_id', 'videos.name',
   'genres.name', 'themes.name', 'game_modes.name', 'player_perspectives.name',
   'platforms.abbreviation', 'platforms.name',
-  'release_dates.date', 'release_dates.date_format', 'release_dates.platform',
+  'release_dates.date', 'release_dates.date_format', 'release_dates.platform', 'release_dates.status', 'release_dates.release_region',
+  'game_status', 'age_ratings.organization', 'age_ratings.rating_category.rating', 'similar_games', 'dlcs.name', 'expansions.name',
   'involved_companies.company.name', 'involved_companies.developer', 'involved_companies.publisher',
   'external_games.uid', 'external_games.external_game_source',
   'websites.url', 'websites.type', 'franchises.name', 'collections.name'
@@ -42,10 +43,42 @@ const FIELDS = [
 const EXT = { STEAM: 1, GOG: 5, MICROSOFT: 11, EPIC: 26, XBOX_MARKETPLACE: 31, PS_STORE_US: 36, GAMEPASS_CLOUD: 54 };
 // website_types ids worth showing
 const WEBSITE_TYPES = { 1: 'Official site', 3: 'Wikipedia', 13: 'Steam', 16: 'Epic Games Store', 17: 'GOG', 22: 'Xbox Store', 23: 'PlayStation Store', 24: 'Nintendo eShop', 15: 'itch.io', 18: 'Discord', 14: 'Reddit' };
+// release_date_statuses: 1 alpha, 2 beta, 3 early access, 4 offline, 5 cancelled, 6 full
+// release, 34 advanced (pre-order) access, 35/36 compatibility / next-gen patches
+const RD_STATUS = { 1: 'Alpha', 2: 'Beta', 3: 'Early access', 34: 'Advanced access' };
+const RD_SKIP = new Set([4, 5, 35, 36]);
+const GAME_STATUS = { 2: 'alpha', 3: 'beta', 4: 'early-access', 5: 'offline', 6: 'cancelled', 7: 'rumored', 8: 'delisted' };
+const AGE_ORG = { 1: 'ESRB', 2: 'PEGI' };
+
+/**
+ * One row per platform and kind of release: the earliest full release, plus
+ * early-access / beta / advanced-access rows labelled as such (regional
+ * duplicates collapse onto the earliest date).
+ */
+export function cleanReleaseDates(rows, byPlatformId) {
+  const best = new Map();
+  for (const r of rows || []) {
+    if (!r.date || RD_SKIP.has(r.status)) continue;
+    const platform = byPlatformId.get(r.platform);
+    if (!platform) continue;
+    const kind = RD_STATUS[r.status] || null; // null = full release (or unknown status)
+    const key = `${platform}\u0000${kind || ''}`;
+    const prev = best.get(key);
+    if (!prev || r.date < prev.ts) best.set(key, { platform, date: unixToIso(r.date), ts: r.date, kind, precision: PRECISION[r.date_format] || 'day' });
+  }
+  const list = [...best.values()];
+  // an early-access/beta row on or after the full release adds nothing
+  const full = new Map(list.filter((r) => !r.kind).map((r) => [r.platform, r.ts]));
+  return list
+    .filter((r) => !r.kind || !full.has(r.platform) || r.ts < full.get(r.platform))
+    .sort((a, b) => a.ts - b.ts || a.platform.localeCompare(b.platform))
+    .map(({ ts, ...r }) => r);
+}
+
 // date_format → precision of a release date
 const PRECISION = { 0: 'day', 1: 'month', 2: 'year', 3: 'quarter', 4: 'quarter', 5: 'quarter', 6: 'quarter', 7: 'tba' };
 
-async function getToken(clientId, clientSecret) {
+export async function getToken(clientId, clientSecret) {
   const url = `https://id.twitch.tv/oauth2/token?client_id=${encodeURIComponent(clientId)}&client_secret=${encodeURIComponent(clientSecret)}&grant_type=client_credentials`;
   const json = await fetchJson(url, { method: 'POST' });
   if (!json.access_token) throw new Error('IGDB: no access_token returned');
@@ -57,7 +90,12 @@ function normalize(g) {
   const companies = g.involved_companies || [];
   const ext = g.external_games || [];
   const extUids = (src) => uniq(ext.filter((e) => e.external_game_source === src).map((e) => e.uid));
-  const firstRd = (g.release_dates || []).find((r) => r.date === g.first_release_date);
+  const releaseDates = cleanReleaseDates(g.release_dates, byPlatformId);
+  // the date that matters is the first *full* release (BG3: 2023, not its 2020 early access)
+  const fullRelease = releaseDates.find((r) => !r.kind) || null;
+  const earlyAccess = releaseDates.find((r) => r.kind === 'Early access') || null;
+  const first = fullRelease ? fullRelease.ts ?? Date.parse(fullRelease.date) / 1000 : g.first_release_date || null;
+  const firstRd = (g.release_dates || []).find((r) => r.date === first);
   const steamFromSite = (g.websites || [])
     .map((w) => /store\.steampowered\.com\/app\/(\d+)/.exec(w.url || '')?.[1])
     .find(Boolean);
@@ -70,13 +108,16 @@ function normalize(g) {
     summary: g.summary || '',
     storyline: g.storyline ? g.storyline.slice(0, 4000) : '',
     gameType: g.game_type,
-    first: g.first_release_date || null,
-    precision: g.first_release_date ? PRECISION[firstRd?.date_format] || 'day' : 'tba',
-    releaseDates: uniq(
-      (g.release_dates || [])
-        .filter((r) => r.date)
-        .map((r) => `${byPlatformId.get(r.platform) || '?'}|${unixToIso(r.date)}`)
-    ).map((s) => { const [platform, date] = s.split('|'); return { platform, date }; }),
+    first: first || null,
+    precision: first ? fullRelease?.precision || PRECISION[firstRd?.date_format] || 'day' : 'tba',
+    earlyAccess: earlyAccess && (!fullRelease || earlyAccess.date < fullRelease.date) ? earlyAccess.date : null,
+    releaseDates,
+    status: GAME_STATUS[g.game_status] || null,
+    ageRatings: Object.fromEntries(
+      (g.age_ratings || []).filter((a) => AGE_ORG[a.organization] && a.rating_category?.rating).map((a) => [AGE_ORG[a.organization], a.rating_category.rating])
+    ),
+    similar: (g.similar_games || []).slice(0, 10),
+    dlcs: uniq([...(g.expansions || []), ...(g.dlcs || [])].map((d) => d.name)).slice(0, 20),
     platforms: uniq((g.platforms || []).map(platformLabel)),
     genres: uniq((g.genres || []).map((x) => x.name)),
     themes: uniq((g.themes || []).map((x) => x.name)),

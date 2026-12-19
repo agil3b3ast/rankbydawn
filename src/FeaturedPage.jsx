@@ -6,78 +6,110 @@ const DAY = 86400000;
 const isoOffset = (days) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
 const rs = (g) => g.rankScore ?? 0;
 
-function Section({ title, subtitle, color, games, onGameClick }) {
-  if (games.length < 3) return null;
+function Section({ title, subtitle, color, games, onGameClick, more, onShowAll }) {
+  if (games.length < 4) return null;
   return (
     <section className="showcase">
-      <h2 className="showcase-title" style={{ color, textShadow: `0 2px 14px ${color}99` }}>{title}</h2>
+      <div className="showcase-head">
+        <h2 className="showcase-title" style={{ color }}>{title}</h2>
+        {more && (
+          <a className="showcase-more" href={`#/${more}`} onClick={(e) => { e.preventDefault(); onShowAll(more); }}>
+            See all →
+          </a>
+        )}
+      </div>
       {subtitle && <p className="showcase-subtitle">{subtitle}</p>}
       <Carousel items={games} onGameClick={onGameClick} />
     </section>
   );
 }
 
-export default function FeaturedPage({ games, onGameClick }) {
+export default function FeaturedPage({ games, onGameClick, onShowAll }) {
   const sections = useMemo(() => {
     const today = todayIso();
-    const in7 = isoOffset(7);
-    const ago21 = isoOffset(-21);
-    const ago365 = isoOffset(-365);
-    const released = games.filter((g) => g.releaseDate && g.releaseDate <= today);
-    const upcoming = games.filter((g) => !g.releaseDate || g.releaseDate > today);
-    const top = (list, n = 14) => list.slice(0, n);
-    const confident = (g) => (g.conf || 0) >= 50;
+    const year = today.slice(0, 4);
+    const safe = games.filter((g) => !g.adult);
+    const released = safe.filter((g) => g.releaseDate && g.releaseDate <= today);
+    const upcoming = safe.filter((g) => !g.releaseDate || g.releaseDate > today);
+    const used = new Set(); // a game appears in one section only
+    const pick = (list, n = 16) => {
+      const out = [];
+      for (const g of list) {
+        if (out.length >= n) break;
+        if (used.has(g.id)) continue;
+        out.push(g);
+      }
+      out.forEach((g) => used.add(g.id));
+      return out;
+    };
+    // somebody actually cares about it (filters out shovelware)
+    const noticed = (g) => (g.hot ?? 0) >= 60 || g.rating.count >= 50 || g.hype >= 5 || (g.hypeIdx ?? 0) >= 70;
 
     return [
       {
-        title: '📅 Releasing this week',
-        color: '#ffd803',
-        games: top(upcoming.filter((g) => g.releaseDate && g.releaseDate <= in7 && g.releaseDatePrecision === 'day').sort((a, b) => b.popularity - a.popularity), 16)
+        title: '📈 Trending now',
+        subtitle: 'What players are visiting, playing, watching on Twitch and buying right now, favouring new releases',
+        color: '#ff8a3d',
+        games: pick(safe.filter((g) => g.trend != null).sort((a, b) => b.trend - a.trend))
       },
       {
-        title: '📈 Trending now',
-        subtitle: 'Fastest-growing reviews, followers and wishlists over the last 7 days',
-        color: '#ff8a3d',
-        games: top(games.filter((g) => g.trend != null).sort((a, b) => b.trend - a.trend))
+        title: '🎮 Most played right now',
+        subtitle: 'Steam’s most played games this week and the most active games across platforms',
+        color: '#16f4ff',
+        games: pick(released.filter((g) => g.chart || (g.hot ?? 0) >= 97).sort((a, b) => (a.chart ?? 999) - (b.chart ?? 999) || (b.hot ?? 0) - (a.hot ?? 0)))
+      },
+      {
+        title: '🆕 New releases worth a look',
+        subtitle: 'Out in the last 30 days, most talked about first',
+        color: '#dfff79',
+        games: pick(released.filter((g) => g.releaseDate >= isoOffset(-30) && noticed(g)).sort((a, b) => (b.hot ?? 0) - (a.hot ?? 0) || b.popularity - a.popularity))
+      },
+      {
+        title: '📅 Coming in the next two weeks',
+        color: '#ffd803',
+        more: 'upcoming',
+        games: pick(
+          upcoming
+            .filter((g) => g.releaseDate && g.releaseDate <= isoOffset(14) && g.releaseDatePrecision === 'day' && noticed(g))
+            .sort((a, b) => a.releaseDate.localeCompare(b.releaseDate) || (b.hypeIdx ?? 0) - (a.hypeIdx ?? 0))
+        )
+      },
+      {
+        title: `🔥 Best of ${year}`,
+        subtitle: 'Highest rated games released this year',
+        color: '#ff5c8a',
+        more: 'rankings',
+        games: pick(released.filter((g) => g.rank && g.releaseDate.startsWith(year)).sort((a, b) => rs(b) - rs(a)))
       },
       {
         title: '🎯 Most anticipated',
-        subtitle: 'Hype index: IGDB hypes, RAWG wishlists and GameStatus followers',
+        subtitle: 'Most wishlisted and followed upcoming games',
         color: '#ff40fd',
-        games: top([...upcoming].filter((g) => g.hypeIdx != null).sort((a, b) => b.hypeIdx - a.hypeIdx || b.hype - a.hype))
+        more: 'upcoming',
+        games: pick(upcoming.filter((g) => g.hypeIdx != null).sort((a, b) => b.hypeIdx - a.hypeIdx))
       },
       {
-        title: '🆕 Just released',
-        color: '#dfff79',
-        games: top(released.filter((g) => g.releaseDate >= ago21).sort((a, b) => b.popularity - a.popularity))
-      },
-      {
-        title: '🔥 Best of the last 12 months',
-        subtitle: 'Ranked by confidence-weighted GameHub Score',
-        color: '#16f4ff',
-        games: top(released.filter((g) => g.releaseDate >= ago365 && confident(g)).sort((a, b) => rs(b) - rs(a)))
-      },
-      {
-        title: '💸 Best deals right now',
-        subtitle: 'Biggest Steam discounts on well-rated games',
+        title: '💸 Great games on sale',
+        subtitle: 'Steam discounts on games rated 75 or more',
         color: '#beee11',
-        games: top(released.filter((g) => g.discount >= 20 && g.rating.score >= 75 && confident(g)).sort((a, b) => b.discount * b.rating.score - a.discount * a.rating.score))
-      },
-      {
-        title: '💎 Hidden gems',
-        subtitle: 'Loved by players, still under the radar',
-        color: '#9b8cff',
-        games: top(released.filter((g) => g.rating.score >= 85 && (g.conf || 0) >= 40 && (g.pop ?? 100) < 60).sort((a, b) => rs(b) - rs(a)))
+        games: pick(released.filter((g) => g.discount >= 25 && g.rank && g.rating.score >= 75).sort((a, b) => b.discount * b.rating.score - a.discount * a.rating.score))
       },
       {
         title: '🟢 New & coming to Game Pass',
         color: '#38ff7d',
-        games: top(games.filter((g) => (g.gamePass || []).some((l) => l === 'recentlyAdded' || l === 'comingSoon')).sort((a, b) => b.popularity - a.popularity), 16)
+        games: pick(safe.filter((g) => (g.gamePass || []).some((l) => l === 'recentlyAdded' || l === 'comingSoon')).sort((a, b) => (b.hot ?? 0) - (a.hot ?? 0) || b.popularity - a.popularity))
+      },
+      {
+        title: '💎 Hidden gems',
+        subtitle: 'Loved by critics and players, but few people know them',
+        color: '#9b8cff',
+        games: pick(released.filter((g) => g.rank && g.rating.score >= 85 && (g.pop ?? 100) < 60).sort((a, b) => rs(b) - rs(a)))
       },
       {
         title: '🏆 All-time greats',
         color: '#ffa94d',
-        games: top(released.filter((g) => (g.conf || 0) >= 90).sort((a, b) => rs(b) - rs(a)))
+        more: 'rankings',
+        games: pick(released.filter((g) => g.rank).sort((a, b) => a.rank - b.rank), 20)
       }
     ];
   }, [games]);
@@ -85,7 +117,7 @@ export default function FeaturedPage({ games, onGameClick }) {
   return (
     <div className="showcases container">
       {sections.map((s) => (
-        <Section key={s.title} {...s} onGameClick={onGameClick} />
+        <Section key={s.title} {...s} onGameClick={onGameClick} onShowAll={onShowAll} />
       ))}
     </div>
   );

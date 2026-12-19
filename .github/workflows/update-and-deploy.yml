@@ -57,6 +57,10 @@ jobs:
           RAWG_API_BASE: ${{ secrets.RAWG_API_BASE || vars.RAWG_API_BASE }}
           RAWG_MAX_REQUESTS: ${{ vars.RAWG_MAX_REQUESTS || '600' }}
           GAMESTATUS_MAX_LOOKUPS: ${{ vars.GAMESTATUS_MAX_LOOKUPS || '400' }}
+          # public pages, polite rate limits (1.5–2 s between requests)
+          METACRITIC_MAX: ${{ vars.METACRITIC_MAX || '400' }}
+          OPENCRITIC_PAGES: ${{ vars.OPENCRITIC_PAGES || '60' }}
+          RAWG_CONCURRENCY: ${{ vars.RAWG_CONCURRENCY || '6' }}
           # 40 min/day = ~1200 min/month: free on public repos and inside the
           # 2000 free minutes of a private one
           TIME_BUDGET_MIN: ${{ vars.TIME_BUDGET_MIN || '40' }}

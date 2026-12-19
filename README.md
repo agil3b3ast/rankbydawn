@@ -1,63 +1,86 @@
 # GameHub — catalogo videogiochi auto-aggiornante
 
-Sito statico con calendario dei giochi in uscita e usciti, aggiornato ogni giorno in automatico da 5 fonti (più Metacritic/OpenCritic tramite queste),
-con punteggio incrociato, classifiche e stato crack di ogni gioco.
+Sito statico con tutti i giochi PC e console: voti di critica e giocatori da più fonti, cosa è di tendenza adesso,
+classifiche di sempre, date di uscita, stato crack, offerte e Game Pass. Si aggiorna da solo ogni giorno.
 Costo: **0 €** (GitHub Actions + GitHub Pages, repository pubblico).
 
 ```text
- ┌──────────── GitHub Actions (cron giornaliero, gratis) ────────────┐
- │  IGDB ─┐                                                           │
- │  RAWG ─┤                                                           │
- │  Steam ┼─► pipeline/run.js ─► merge ─► public/data/*.json ─► vite build ─► GitHub Pages
- │  GameStatus ─┤        ▲                                            │
- │  Game Pass ──┘        └── data-store/catalog.json.gz  ◄──► branch `data` (1 solo commit)
- └────────────────────────────────────────────────────────────────────┘
+ ┌──────────── GitHub Actions (cron giornaliero, gratis) ─────────────────────┐
+ │  IGDB + popolarità IGDB ─┐                                                   │
+ │  Steam (+ classifica più giocati) ─┤                                         │
+ │  RAWG ─────────────────────┤                                                 │
+ │  GameStatus ───────────────┼─► pipeline/run.js ─► merge ─► metrics ─► public/data/*.json ─► vite build ─► Pages
+ │  Metacritic / OpenCritic ──┤        ▲                                        │
+ │  Xbox Game Pass ───────────┘        └── data-store/catalog.json.gz ◄──► branch `data` (1 solo commit)
+ └──────────────────────────────────────────────────────────────────────────────┘
+   nel browser, al volo: CheapShark (prezzi attuali e minimo storico)
 ```
 
-Nessun server, nessun database a pagamento: il "database" è un JSON compresso salvato sul branch `data`,
-il sito legge file JSON statici (`data/index.json` per liste e filtri, `data/games/<id>.json` per il dettaglio).
+Nessun server, nessun database a pagamento: il "database" è un JSON compresso salvato sul branch `data`.
+Il sito legge file JSON statici:
+
+- `data/index-top.json`: i ~7.000 giochi più rilevanti, per mostrare subito la pagina;
+- `data/index.json`: catalogo completo in formato compatto, scaricato in background;
+- `data/games/<id>.json`: scheda completa di ogni gioco.
 
 ## Fonti
 
 | Fonte | Accesso | Cosa fornisce | Limiti rispettati |
 | --- | --- | --- | --- |
-| **IGDB** (spina dorsale) | API ufficiale, gratis (app Twitch) | ~26k giochi: date per piattaforma, generi, studi, cover, artwork, screenshot, trailer YouTube, voti, hype, ID Steam/Microsoft | 4 req/s; tutto il catalogo riscaricato ogni giorno (~60 richieste) |
-| **Steam** | API pubbliche dello store | recensioni, prezzi e sconti per *tutti* i giochi ogni giorno (in blocco, 100 per chiamata); descrizione, screenshot, video per ~450 giochi/giorno a priorità | ~1 richiesta / 1,6 s |
-| **RAWG** | API con chiave (`RAWG_API_KEY`, `RAWG_API_BASE`) | ~900k giochi: voti e distribuzione voti, Metascore per piattaforma, stati dei giocatori (finito/abbandonato/in corso), tempo di gioco, descrizioni | 600 richieste/giorno, 3 in parallelo; l'archivio "più giocati" viene percorso a rotazione |
-| **GameStatus** | feed JSON pubblici + scheda per gioco | stato crack (data, giorni dall'uscita), protezioni (Denuvo, hypervisor, attivazione offline), voto utenti, Metascore, OpenCritic (% consigliato), follower | ~1 req/s, 400 schede/giorno; ogni gioco ricontrollato ogni 7–90 giorni |
-| **Metacritic / OpenCritic** | indiretto, via RAWG, Steam e GameStatus | Metascore (anche per piattaforma), % OpenCritic consigliato, link alle pagine | nessuno scraping diretto dei due siti |
+| **IGDB** (spina dorsale) | API ufficiale, gratis (app Twitch) | ~29k giochi: date per piattaforma (early access e uscita completa separate), generi, studi, cover, screenshot, trailer, voti, PEGI/ESRB, DLC, giochi simili, ID Steam/Microsoft | 4 req/s; tutto il catalogo riscaricato ogni giorno (~60 richieste) |
+| **IGDB popolarità** | API ufficiale (`popularity_primitives`) | posizioni di oggi: visite, "vuole giocarlo", "sta giocando", picco Steam 24h, più venduti, wishlist, spettatori Twitch | ~64 richieste/giorno |
+| **Steam** | API pubbliche dello store | recensioni, prezzi e sconti per *tutti* i giochi ogni giorno (in blocco); classifica "più giocati" con picco giocatori; descrizione, screenshot, video, requisiti, avvisi DRM (Denuvo) per ~450 giochi/giorno | ~1 richiesta / 1,6 s |
+| **RAWG** | API con chiave (`RAWG_API_KEY`, `RAWG_API_BASE`) | voti e distribuzione, Metascore per piattaforma, stati dei giocatori (finito/abbandonato), tempo di gioco, tag | 600 richieste/giorno, 6 in parallelo (oltre, RAWG risponde 503); l'archivio viene percorso a rotazione |
+| **GameStatus** | feed JSON pubblici + scheda per gioco | stato crack (data, giorni dall'uscita), protezioni (Denuvo, hypervisor, attivazione offline), follower | ~1 req/s, 400 schede/giorno; ogni gioco ricontrollato ogni 7–90 giorni |
+| **Metacritic** | pagine pubbliche del gioco | Metascore con numero di recensioni, voto utenti con numero di voti | 1 pagina / 1,5 s, max 400/giorno; usciti di recente ricontrollati ogni 7 giorni, gli altri ogni 60 |
+| **OpenCritic** | pagine pubbliche di elenco | Top Critic Average, % critici che lo consigliano, tier, numero recensioni | 1 pagina / 2 s, novità ogni giorno + archivio a rotazione |
 | **Xbox Game Pass** | cataloghi pubblici xbox.com | badge Game Pass console/PC/EA Play, "in arrivo", "in uscita" | ~6 + poche richieste/giorno |
+| **CheapShark** | API pubblica, chiamata dal browser | offerte attuali nei negozi PC e prezzo minimo storico (USD) | solo quando si apre la scheda di un gioco PC |
 
-Da GameStatus si pubblica **solo lo stato** del crack (sì/no, data, giorni) e il DRM: nomi dei gruppi e link
-torrent vengono scartati già in fase di download e non finiscono mai nel database né sul sito.
+Le pagine Metacritic/OpenCritic vengono lette con uno User-Agent onesto, senza aggirare protezioni; se un sito
+risponde 403/429 la fonte si ferma per quel giorno. Da GameStatus si pubblica **solo lo stato** del crack (sì/no,
+data, giorni) e il DRM: nomi dei gruppi e link torrent vengono scartati già in fase di download.
 
 ## Metriche
 
-Ogni gioco ha un blocco `signals` (numeri grezzi di ogni fonte) da cui `pipeline/metrics.js` calcola:
+Ogni gioco ha un blocco `signals` (numeri grezzi di ogni fonte) da cui `pipeline/metrics.js` calcola valori
+**verificabili**: ogni voto resta nella sua scala originale e la scheda mostra il numero di recensioni/voti di ogni fonte.
 
 | Metrica | Come |
 | --- | --- |
-| **GameHub Score** | 50% critica (Metacritic ×3, OpenCritic, critici IGDB pesati per numero di recensioni) + 50% giocatori (Steam, IGDB, RAWG, GameStatus pesati per numero di voti) |
-| **Calibrazione** | ogni fonte ha la sua scala (il "% positivo" di Steam è molto più alto dei Metascore): ogni voto viene convertito nel suo percentile dentro la fonte e riportato sulla distribuzione dei Metascore |
-| **Confidenza** | `1 − e^(−evidenza/700)`, evidenza = voti + 250 per fonte critica; ×0,85 se manca la critica o il pubblico |
-| **Classifica** | punteggio bayesiano `conf × score + (1 − conf) × 68`: pochi voti perfetti non battono un classico; posizione assoluta, per anno e per genere |
-| **Popolarità, Hype, Trend** | percentili di recensioni+follower+aggiunte in libreria; hype solo tra i giochi non usciti; trend = crescita negli ultimi 7 giorni (serve una settimana di storico) |
-| **Critica vs pubblico** | differenza critica − giocatori (es. giochi "divisivi") |
-| **Completamento / abbandono** | % di giocatori RAWG che l'hanno finito o lasciato |
-| **Rapporto qualità/prezzo, Affare** | punteggio per prezzo (percentile) e sconto × qualità |
+| **Critica** | media pesata per numero di recensioni: Metacritic, OpenCritic (Top Critic Average), % consigliato OpenCritic (solo se manca il voto), critici IGDB (peso dimezzato). Serve almeno 5 recensioni |
+| **Giocatori** | Steam corretto con la formula SteamDB `p − (p − 0,5)·2^(−log10(voti+1))` (pochi voti positivi non bastano), voto utenti Metacritic, IGDB, RAWG, GameStatus, pesati per numero di voti |
+| **GameHub Score** | 50% critica + 50% giocatori (o solo quella disponibile) |
+| **Confidenza** | `1 − e^(−(voti + recensioni·12)/700)`; ×0,85 se c'è solo la critica o solo il pubblico |
+| **Classifica** | punteggio bayesiano `conf × score + (1 − conf) × 68`; entrano solo giochi conosciuti (≥300 voti o ≥8 recensioni) con confidenza ≥50: posizione assoluta, per anno e per genere |
+| **Di tendenza (subito, dal primo giorno)** | "caldo adesso" = posizioni IGDB di oggi (sta giocando, picco Steam, Twitch, più venduti) + classifica Steam più giocati; "trend" = attenzione × novità + scalata in classifica + crescita rispetto al giorno prima (non serve più una settimana di storico) |
+| **Più atteso** | wishlist, "vuole giocarlo" e follower, solo tra i giochi non ancora usciti |
+| **Critica vs pubblico** | differenza critica − giocatori (giochi "divisivi") |
+| **Completamento / abbandono, tempo di gioco** | da RAWG |
 
 ## Stato crack
 
-Per ogni gioco il sito dice esplicitamente:
+Per ogni gioco PC il sito dice esplicitamente cosa si sa, incrociando GameStatus, Steam, GOG e IGDB:
 
 | Stato | Quando |
 | --- | --- |
 | 🔓 Craccato | GameStatus riporta una data di crack (con i giorni dall'uscita) |
 | 🔒 Non craccato | GameStatus segue il gioco e non c'è crack (con da quanti giorni resiste) |
+| 🛡 Denuvo | non seguito da GameStatus, ma Steam dichiara Denuvo: probabilmente non craccato |
+| 🔑 Solo DRM Steam | nessuna protezione aggiuntiva dichiarata, uscito da almeno 7 giorni: di solito craccato in fretta |
 | 🕊 DRM-free | in vendita su GOG senza DRM: non serve un crack |
-| ⏳ Non uscito | data di uscita futura |
-| ❔ Sconosciuto | PC, ma GameStatus non lo segue (ancora): la copertura cresce ogni giorno |
+| 🌐 Online / F2P | free-to-play o solo online: il crack non ha senso |
+| ⏳ Non uscito | data di uscita PC futura |
+| ❔ Sconosciuto | PC, ma nessuna fonte dà indizi |
 | 🎮 n/d | nessuna versione PC |
+
+Gli stati 🛡 e 🔑 sono *dedotti* e la scheda lo dice chiaramente.
+
+## Ricerca e liste
+
+- Ricerca tollerante: abbreviazioni (`gta 6`, `bg3`, `tlou`, `cs2`), numeri romani, accenti, errori di battitura.
+- "Le mie piattaforme" (PC, PlayStation, Xbox, Switch, Mobile, Game Pass) salvate nel browser e applicate a tutte le pagine.
+- "Solo giochi conosciuti" attivo di default in In uscita/Usciti; giochi solo per adulti nascosti di default.
 
 ## Messa online (una volta sola)
 
@@ -73,7 +96,7 @@ Da quel momento il workflow gira ogni giorno alle 04:23 UTC. Ogni push su `main`
 senza riscaricare i dati.
 
 Variabili facoltative (*Settings → Variables*): `STEAM_MAX_APPS` (450), `RAWG_MAX_REQUESTS` (600),
-`GAMESTATUS_MAX_LOOKUPS` (400), `TIME_BUDGET_MIN` (40).
+`GAMESTATUS_MAX_LOOKUPS` (400), `METACRITIC_MAX` (400), `OPENCRITIC_PAGES` (60), `RAWG_CONCURRENCY` (6), `TIME_BUDGET_MIN` (40).
 
 ## Sviluppo locale
 
@@ -97,10 +120,10 @@ anche l'indirizzo per aprire il sito dal telefono sulla stessa rete Wi-Fi.
 pipeline/
   run.js              orchestratore (CLI)
   merge.js            unione delle fonti in un record per gioco + stato crack
-  metrics.js          punteggi, calibrazione, confidenza, classifiche, trend
+  metrics.js          punteggi, confidenza, classifiche, caldo/trend/attesa
   sources/*.js        un modulo per fonte
   lib/                http con retry/rate-limit, normalizzazione titoli, archivio
-src/                  app React (Vite + Bulma): In evidenza, In uscita, Usciti, Classifiche
+src/                  app React (Vite + Bulma): Home, In uscita, Usciti, Classifiche, Ricerca, scheda gioco
 scripts/serve.js      deploy locale di prova (zero dipendenze)
 .github/workflows/    aggiornamento giornaliero + deploy
 ```

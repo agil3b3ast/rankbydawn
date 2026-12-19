@@ -97,15 +97,15 @@ test('metrics blend critics and players, shrink sparse ratings and rank', () => 
   assert.ok(m.Masterpiece.breakdown.some((b) => b.key === 'metacritic' && b.score === 96));
 });
 
-test('trend appears after a week of history', () => {
+test('trend appears from the second daily run', () => {
   const s = fixture();
   const t0 = Date.parse('2026-12-01');
   let games = mergeCatalog(s, t0);
   computeMetrics(games, s, t0);
   assert.equal(games[0].metrics.trend, undefined);
-  s.igdb[1].hypes = 600; // more anticipation a week later
-  games = mergeCatalog(s, t0 + 8 * 86400000);
-  computeMetrics(games, s, t0 + 8 * 86400000);
+  s.igdb[1].hypes = 600; // more anticipation the next day
+  games = mergeCatalog(s, t0 + 86400000);
+  computeMetrics(games, s, t0 + 86400000);
   const fable = games.find((g) => g.id === 'igdb-1');
   assert.ok(fable.metrics.trendDelta > 0);
   assert.ok(fable.metrics.trend != null);
@@ -116,4 +116,43 @@ test('company names are de-duplicated across sources', () => {
   s.steam[2769570].developers = ['Playground Games Ltd.'];
   const fable = mergeCatalog(s, Date.parse('2026-12-19')).find((g) => g.id === 'igdb-1');
   assert.deepEqual(fable.developers, ['Playground Games']);
+});
+
+test('crack inference from Steam, GOG and free-to-play signals', async () => {
+  const { crackStatus } = await import('../merge.js');
+  const base = { platforms: ['PC'], stores: [], releaseDate: '2025-01-10', now: Date.parse('2026-12-19'), genres: [] };
+  const steam = { ok: true, drmNotice: null, categories: ['Single-player'] };
+  assert.equal(crackStatus({ ...base, steam }).status, 'weak-drm');
+  assert.equal(crackStatus({ ...base, steam: { ...steam, drmNotice: 'Denuvo Anti-tamper' } }).status, 'protected');
+  assert.equal(crackStatus({ ...base, steam: { ...steam, drmNotice: 'Denuvo Anti-tamper' } }).denuvo, true);
+  assert.equal(crackStatus({ ...base, steam: { ...steam, isFree: true } }).status, 'online');
+  assert.equal(crackStatus({ ...base, steam, stores: [{ name: 'GOG' }] }).status, 'drm-free');
+  assert.equal(crackStatus({ ...base, steam: null }).status, 'unknown');
+  // GameStatus facts always win over inference
+  const gs = { crackDate: '2025-01-12', releaseDate: '2025-01-10', denuvo: true };
+  assert.deepEqual(
+    [crackStatus({ ...base, steam, gs }).status, crackStatus({ ...base, steam, gs }).daysToCrack],
+    ['cracked', 2]
+  );
+  assert.equal(crackStatus({ ...base, steam, releaseDate: '2027-03-01' }).status, 'unreleased');
+});
+
+test('Metacritic page and OpenCritic browse parsers', async () => {
+  const { parseMetacritic, mcSlug } = await import('../sources/metacritic.js');
+  const { parseBrowse } = await import('../sources/opencritic.js');
+  const mc = parseMetacritic(
+    '<script type="application/ld+json">{"@type":"VideoGame","name":"Test Game","aggregateRating":{"ratingValue":88,"reviewCount":51}}</script>' +
+      '<div>Released On: </div><div>Mar 3, 2024</div><span>Metascore</span><span>Generally Favorable</span><span>Based on 51 Critic Reviews</span><span>88</span>' +
+      '<span>User score</span><span>Mixed or Average</span><span>Based on 1,204 User Ratings</span><span>6.9</span>'
+  );
+  assert.deepEqual(
+    [mc.name, mc.year, mc.metascore, mc.criticCount, mc.userScore, mc.userCount],
+    ['Test Game', 2024, 88, 51, 69, 1204]
+  );
+  assert.equal(mcSlug("Baldur's Gate 3"), 'baldurs-gate-3');
+  const html =
+    '<script id="serverApp-state" type="application/json">{&q;api/game?skip=0&a;sort=score&q;:[{&q;id&q;:7,&q;name&q;:&q;Test&q;,&q;topCriticScore&q;:91.4,&q;percentRecommended&q;:97,&q;tier&q;:&q;Mighty&q;,&q;numReviews&q;:120,&q;firstReleaseDate&q;:&q;2024-03-03T00:00:00.000Z&q;}]}</script>';
+  assert.deepEqual(parseBrowse(html)[0], {
+    id: 7, name: 'Test', url: 'https://opencritic.com/game/7/x', score: 91, recommend: 97, tier: 'Mighty', reviews: 120, released: '2024-03-03', platforms: []
+  });
 });

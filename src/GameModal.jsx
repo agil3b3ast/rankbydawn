@@ -1,14 +1,15 @@
-import React, { useState, useEffect } from 'react';
-import { loadGame, SOURCE_LABELS, GAMEPASS_LABELS } from './data';
-import { releaseLabel } from './format';
+import React, { useState, useEffect, useRef } from 'react';
+import { loadGame, SOURCE_LABELS, GAMEPASS_LABELS, CRACK_LABELS, todayIso } from './data';
+import { releaseLabel, fmtDate, fmtDateTime, num, yearOf, scoreWords } from './format';
 import { MetricsPanel, CrackPanel } from './MetricsPanel';
 import { ScoreBadge } from './Badges';
+import LiveDeals from './LiveDeals';
 
 function FieldRow({ label, value }) {
   if (value == null || value === '' || (Array.isArray(value) && !value.length)) return null;
   return (
     <p className="field-row">
-      <strong>{label}:</strong>
+      <strong>{label}</strong>
       <span>{Array.isArray(value) ? value.join(', ') : value}</span>
     </p>
   );
@@ -30,25 +31,64 @@ function LinkButtons({ title, links }) {
   );
 }
 
+// Small versions for the strip; the lightbox loads the full-size picture.
+export const thumbOf = (src) =>
+  src
+    .replace(/\.1920x1080\.jpg/, '.600x338.jpg')
+    .replace(/\/t_(screenshot_huge|screenshot_big|1080p|720p|original)\//, '/t_screenshot_med/')
+    .replace('media.rawg.io/media/screenshots/', 'media.rawg.io/media/resize/640/-/screenshots/')
+    .replace('media.rawg.io/media/games/', 'media.rawg.io/media/resize/640/-/games/');
+
 function Screenshots({ screenshots }) {
   const [selected, setSelected] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => setLoaded(false), [selected]);
   useEffect(() => setSelected(null), [screenshots]);
+  useEffect(() => {
+    if (selected === null) return;
+    const onKey = (e) => {
+      if (e.key === 'ArrowRight') setSelected((s) => Math.min(screenshots.length - 1, s + 1));
+      if (e.key === 'ArrowLeft') setSelected((s) => Math.max(0, s - 1));
+      if (e.key === 'Escape') { e.stopPropagation(); setSelected(null); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [selected, screenshots]);
+  // swipe on phones
+  const touch = useRef(null);
   if (!screenshots?.length) return null;
   return (
     <div className="modal-section">
       <h2>📸 Screenshots</h2>
       <div className="screenshot-strip">
         {screenshots.map((src, i) => (
-          <img key={src} src={src} alt={`Screenshot ${i + 1}`} loading="lazy" onClick={() => setSelected(i)} onError={(e) => (e.currentTarget.style.display = 'none')} />
+          <img key={src} src={thumbOf(src)} alt={`Screenshot ${i + 1}`} loading="lazy" decoding="async" onClick={() => setSelected(i)} onError={(e) => (e.currentTarget.style.display = 'none')} />
         ))}
       </div>
       {selected !== null && (
-        <div className="lightbox" onClick={() => setSelected(null)}>
-          <img src={screenshots[selected]} alt={`Screenshot ${selected + 1}`} onClick={(e) => e.stopPropagation()} />
+        <div
+          className="lightbox"
+          onClick={() => setSelected(null)}
+          onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+          onTouchEnd={(e) => {
+            const dx = e.changedTouches[0].clientX - (touch.current ?? 0);
+            if (Math.abs(dx) > 50) setSelected((s) => Math.max(0, Math.min(screenshots.length - 1, s + (dx < 0 ? 1 : -1))));
+          }}
+        >
+          {!loaded && <span className="spinner lightbox-spinner" aria-label="Loading" />}
+          <img
+            key={screenshots[selected]}
+            src={screenshots[selected]}
+            alt={`Screenshot ${selected + 1}`}
+            className={loaded ? '' : 'is-loading'}
+            onLoad={() => setLoaded(true)}
+            onError={() => setLoaded(true)}
+            onClick={(e) => e.stopPropagation()}
+          />
           <div className="lightbox-nav" onClick={(e) => e.stopPropagation()}>
-            <button disabled={selected === 0} onClick={() => setSelected(selected - 1)}>← Previous</button>
+            <button disabled={selected === 0} onClick={() => setSelected(selected - 1)} aria-label="Previous">←</button>
             <span>{selected + 1} / {screenshots.length}</span>
-            <button disabled={selected === screenshots.length - 1} onClick={() => setSelected(selected + 1)}>Next →</button>
+            <button disabled={selected === screenshots.length - 1} onClick={() => setSelected(selected + 1)} aria-label="Next">→</button>
             <button onClick={() => setSelected(null)}>✕ Close</button>
           </div>
         </div>
@@ -80,64 +120,189 @@ function YouTubeVideo({ video }) {
   );
 }
 
+/** "Trailer, Trailer, Trailer" → "Trailer, Trailer 2, Trailer 3". */
+function numberDuplicateNames(list) {
+  const seen = {};
+  return list.map((v) => {
+    const n = (v.name || 'Trailer').trim();
+    seen[n] = (seen[n] || 0) + 1;
+    return { ...v, name: seen[n] > 1 ? `${n} ${seen[n]}` : n };
+  });
+}
+
 function Videos({ videos }) {
-  const yt = videos.filter((v) => v.type === 'youtube').slice(0, 6);
+  const yt = numberDuplicateNames(videos.filter((v) => v.type === 'youtube').slice(0, 6));
   const steam = videos.filter((v) => v.type === 'steam' && v.url).slice(0, 2);
   if (!yt.length && !steam.length) return null;
   return (
     <div className="modal-section">
       <h2>📺 Trailers & videos</h2>
       <div className="video-grid">
+        {yt.map((v) => <YouTubeVideo key={v.id} video={v} />)}
         {steam.map((v) => (
           <div key={v.url} className="video-frame">
             <video controls preload="none" poster={v.thumb} src={v.url} />
           </div>
         ))}
-        {yt.map((v) => <YouTubeVideo key={v.id} video={v} />)}
       </div>
     </div>
   );
 }
 
+/** One row per date (and kind of release), platforms grouped: no repeated dates. */
 function ReleaseDates({ dates }) {
   if (!dates?.length) return null;
-  const sorted = [...dates].sort((a, b) => a.date.localeCompare(b.date) || a.platform.localeCompare(b.platform));
+  const rows = new Map();
+  for (const d of dates) {
+    const key = `${d.date}|${d.kind || ''}`;
+    if (!rows.has(key)) rows.set(key, { date: d.date, kind: d.kind, precision: d.precision, platforms: [] });
+    rows.get(key).platforms.push(d.platform);
+  }
+  const list = [...rows.values()].sort((a, b) => a.date.localeCompare(b.date));
+  if (list.length === 1 && !list[0].kind) return null; // already in the header
   return (
     <div className="modal-section">
       <h2>📅 Release dates</h2>
-      <div className="release-dates">
-        {sorted.slice(0, 24).map((d) => (
-          <span key={`${d.platform}-${d.date}`} className="release-pill">
-            <b>{d.platform}</b> {d.date}
-          </span>
+      <ul className="release-rows">
+        {list.map((r) => (
+          <li key={`${r.date}${r.kind}`}>
+            <span className="rd-date">{releaseLabel(r.date, r.precision || 'day')}</span>
+            {r.kind && <span className="rd-kind">{r.kind}</span>}
+            <span className="rd-platforms">{r.platforms.join(', ')}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function SimilarGames({ ids, byId, onOpen }) {
+  const list = (ids || []).map((id) => byId?.get(id)).filter(Boolean).slice(0, 8);
+  if (!list.length) return null;
+  return (
+    <div className="modal-section">
+      <h2>🎯 If you like this game</h2>
+      <div className="similar-strip">
+        {list.map((g) => (
+          <button key={g.id} className="similar-card" onClick={() => onOpen(g)}>
+            <img src={g.image} alt="" loading="lazy" />
+            <span className="similar-name">{g.name}</span>
+            <span className="similar-meta">
+              {yearOf(g.releaseDate) || 'TBA'}
+              {g.rating?.score ? ` · ${g.rating.score}` : ''}
+            </span>
+          </button>
         ))}
       </div>
     </div>
   );
 }
 
+function Requirements({ req }) {
+  if (!req?.minimum) return null;
+  return (
+    <details className="modal-section requirements">
+      <summary><h2>🖥 PC system requirements</h2></summary>
+      <div className="req-cols">
+        <div><h3>Minimum</h3><p>{req.minimum}</p></div>
+        {req.recommended && <div><h3>Recommended</h3><p>{req.recommended}</p></div>}
+      </div>
+    </details>
+  );
+}
+
+// Steam "About" texts are sometimes all caps marketing; fall back to IGDB's summary.
+const shouting = (t) => {
+  const letters = (t || '').replace(/[^A-Za-z]/g, '');
+  return letters.length > 80 && letters.replace(/[^A-Z]/g, '').length / letters.length > 0.5;
+};
+
 function usefulLinks(game) {
   const q = encodeURIComponent(game.name);
   const links = [
-    { name: 'YouTube trailers', url: `https://www.youtube.com/results?search_query=${q}+trailer`, icon: '📺' },
-    { name: 'Metacritic', url: game.links?.metacritic || `https://www.metacritic.com/search/${q}/`, icon: '⭐' },
-    { name: 'OpenCritic', url: `https://opencritic.com/search?q=${q}`, icon: '📰' },
+    { name: 'YouTube', url: `https://www.youtube.com/results?search_query=${q}+trailer`, icon: '📺' },
     { name: 'HowLongToBeat', url: `https://howlongtobeat.com/?q=${q}`, icon: '⏱' },
     { name: 'IsThereAnyDeal', url: `https://isthereanydeal.com/search/?q=${q}`, icon: '💸' }
   ];
+  if (!game.links?.metacritic) links.push({ name: 'Metacritic', url: `https://www.metacritic.com/search/${q}/`, icon: '⭐' });
+  if (!game.links?.opencritic) links.push({ name: 'OpenCritic', url: `https://opencritic.com/search?q=${q}`, icon: '📰' });
   if (game.platforms?.includes('PC')) links.push({ name: 'PCGamingWiki', url: `https://www.pcgamingwiki.com/w/index.php?search=${q}`, icon: '🛠' });
   return links;
 }
 
-const GameModal = ({ gameId, indexEntry, open, onClose }) => {
+function GameHead({ g, game }) {
+  const today = todayIso();
+  const released = g.releaseDate && g.releaseDate <= today;
+  const ageRatings = game?.ageRatings || {};
+  const crack = game?.crack;
+  const c = crack && CRACK_LABELS[crack.status];
+  const score = game?.metrics?.hub ?? g.rating?.score;
+  const earlyAccess = game?.earlyAccess;
+  return (
+    <div className="game-head">
+      <img className="game-cover" src={game?.images?.cover || g.image} alt="" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
+      <div className="game-head-main">
+        <p className="game-byline">
+          {[yearOf(g.releaseDate), game?.developers?.[0], game?.publishers?.[0] !== game?.developers?.[0] && game?.publishers?.[0]].filter(Boolean).join(' · ')}
+        </p>
+        <div className="chips">
+          {(g.platforms || []).map((p) => <span key={p} className="chip">{p}</span>)}
+        </div>
+        <div className="chips">
+          {(g.genres || []).slice(0, 4).map((x) => <span key={x} className="chip chip-genre">{x}</span>)}
+        </div>
+        {game?.summary && <p className="game-summary">{game.summary}</p>}
+        <div className="quick-facts">
+          <span className="fact">
+            {game?.fullRelease ? (
+              <>
+                📅 In early access since {fmtDate(g.releaseDate)}
+                <small> · full release {releaseLabel(game.fullRelease.date, game.fullRelease.precision)}</small>
+              </>
+            ) : (
+              <>
+                📅 {released ? 'Released ' : 'Release: '}
+                {releaseLabel(g.releaseDate, g.releaseDatePrecision)}
+                {earlyAccess && <small> (early access {fmtDate(earlyAccess)})</small>}
+              </>
+            )}
+          </span>
+          {score > 0 && (
+            <span className="fact fact-score">
+              <ScoreBadge score={score} conf={game?.metrics?.confidence ?? g.conf} size="sm" /> {scoreWords(score)}
+            </span>
+          )}
+          {g.price && (
+            <span className="fact">
+              💲 {g.price === 'Free' ? 'Free to play' : `${g.price} on Steam`}
+              {g.discount > 0 && <small> −{g.discount}%{g.originalPrice ? `, was ${g.originalPrice}` : ''}</small>}
+            </span>
+          )}
+          {(g.gamePass || []).map((l) => <span key={l} className="fact gp">{GAMEPASS_LABELS[l] || l}</span>)}
+          {(ageRatings.PEGI || ageRatings.ESRB) && (
+            <span className="fact">🔞 {[ageRatings.PEGI && `PEGI ${ageRatings.PEGI}`, ageRatings.ESRB && `ESRB ${ageRatings.ESRB}`].filter(Boolean).join(' · ')}</span>
+          )}
+          {c && crack.status !== 'n/a' && (
+            <span className={`fact crack-fact ${c.className}`} title={c.hint}>{c.icon} {c.label}</span>
+          )}
+          {!released && g.hype > 0 && <span className="fact">🔥 {num(g.hype)} following</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const GameModal = ({ gameId, indexEntry, open, onClose, byId, onOpen }) => {
   const [game, setGame] = useState(null);
   const [error, setError] = useState(null);
+  const bodyRef = useRef(null);
 
   useEffect(() => {
     if (!open || !gameId) return;
     let alive = true;
     setGame(null);
     setError(null);
+    bodyRef.current?.scrollTo({ top: 0 });
     loadGame(gameId)
       .then((g) => alive && setGame(g))
       .catch((err) => alive && setError(err.message));
@@ -157,84 +322,84 @@ const GameModal = ({ gameId, indexEntry, open, onClose }) => {
     };
   }, [open, onClose]);
 
+  // per-game tab title, so shared links and history entries read well
+  const name = (game || indexEntry)?.name;
+  useEffect(() => {
+    if (!open || !name) return;
+    const prev = document.title;
+    document.title = `${name} – GameHub`;
+    return () => {
+      document.title = prev;
+    };
+  }, [open, name]);
+
   if (!open) return null;
   const g = game || indexEntry; // show the light entry while details load
   const title = g?.name || 'Game';
+  const today = todayIso();
+  const released = !!(g?.releaseDate && g.releaseDate <= today);
+  const about = game && (shouting(game.description) ? [game.summary, game.storyline].filter(Boolean).join('\n\n') : game.description);
+  const onPc = g?.platforms?.includes('PC');
 
   return (
-    <div className="modal is-active game-modal" tabIndex={-1}>
+    <div className="modal is-active game-modal" role="dialog" aria-modal="true" aria-label={title}>
       <div className="modal-background" onClick={onClose} />
       <div className="modal-card">
         <header className="modal-card-head">
-          <p className="modal-card-title">🕹 {title}</p>
-          <button className="delete" aria-label="close" onClick={onClose} />
+          <p className="modal-card-title">{title}</p>
+          <button className="modal-close-btn" aria-label="Close" onClick={onClose}>✕</button>
         </header>
-        <section className="modal-card-body">
+        <section className="modal-card-body" ref={bodyRef}>
           {error && <p className="status-message small is-error">Could not load this game ({error}).</p>}
           {!g && !error && <p className="status-message small">Loading…</p>}
           {g && (
             <>
               {(g.images?.background || g.image) && (
                 <figure className="modal-hero">
-                  <img src={g.images?.background || g.image} alt={title} onError={(e) => (e.currentTarget.style.display = 'none')} />
+                  <img src={g.images?.background || g.image} alt="" onError={(e) => (e.currentTarget.parentNode.style.display = 'none')} />
                 </figure>
               )}
-
-              <div className="quick-facts">
-                <span className="fact">📅 {releaseLabel(g.releaseDate, g.releaseDatePrecision)}</span>
-                {(game?.metrics?.hub || g.rating?.score) > 0 && (
-                  <span className="fact fact-score">
-                    <ScoreBadge score={game?.metrics?.hub || g.rating.score} conf={game?.metrics?.confidence ?? g.conf} size="sm" /> GameHub Score
-                  </span>
-                )}
-                {game?.metrics?.rank?.overall && <span className="fact">🏆 #{game.metrics.rank.overall.toLocaleString()} overall</span>}
-                {game?.signals?.steamLabel && <span className="fact">🚂 {game.signals.steamLabel} ({game.signals.steamPercent}%)</span>}
-                {g.price && (
-                  <span className="fact">
-                    💲 {g.price}
-                    {g.discount > 0 && <small> (-{g.discount}%{g.originalPrice ? `, was ${g.originalPrice}` : ''})</small>}
-                  </span>
-                )}
-                {g.hype > 0 && <span className="fact">🔥 {g.hype} hyped</span>}
-                {(g.gamePass || []).map((l) => <span key={l} className="fact gp">{GAMEPASS_LABELS[l] || l}</span>)}
-              </div>
-              {game && <MetricsPanel game={game} />}
-              {game && <CrackPanel crack={game.crack} />}
-
+              <GameHead g={g} game={game} />
               {!game && !error && <p className="status-message small">Loading details…</p>}
               {game && (
                 <>
-                  <LinkButtons title="🛒 Stores" links={game.stores.map((s) => ({ ...s, icon: '🛒' }))} />
-                  <LinkButtons title="🌐 Websites" links={game.websites.map((w) => ({ name: w.label, url: w.url, icon: '🔗' }))} />
-                  <LinkButtons title="🔎 More about this game" links={usefulLinks(game)} />
-
-                  <div className="content modal-info">
-                    <FieldRow label="Platforms" value={game.platforms} />
-                    <FieldRow label="Genres" value={game.genres} />
-                    <FieldRow label="Developers" value={game.developers} />
-                    <FieldRow label="Publishers" value={game.publishers} />
+                  <MetricsPanel game={game} released={released} />
+                  {onPc && released && <LiveDeals steamId={game.steamId} name={game.name} />}
+                  {onPc && <CrackPanel crack={game.crack} />}
+                  <LinkButtons title="🛒 Where to buy" links={game.stores.map((s) => ({ ...s, icon: '🛒' }))} />
+                  <Videos videos={game.videos || []} />
+                  <Screenshots screenshots={game.images?.screenshots} />
+                  {about && (
+                    <div className="modal-section description">
+                      <h2>📖 About</h2>
+                      <p>{about}</p>
+                    </div>
+                  )}
+                  <ReleaseDates dates={game.releaseDates} />
+                  {game.dlcs?.length > 0 && (
+                    <div className="modal-section">
+                      <h2>🧩 Expansions & DLC</h2>
+                      <ul className="dlc-list">{game.dlcs.map((d) => <li key={d}>{d}</li>)}</ul>
+                    </div>
+                  )}
+                  <SimilarGames ids={game.similar} byId={byId} onOpen={onOpen} />
+                  <Requirements req={game.requirements} />
+                  <div className="modal-section content modal-info">
+                    <h2>ℹ️ Details</h2>
+                    <FieldRow label="Developer" value={game.developers} />
+                    <FieldRow label="Publisher" value={game.publishers} />
                     <FieldRow label="Series" value={game.franchises} />
+                    <FieldRow label="Genres" value={game.genres} />
                     <FieldRow label="Game modes" value={game.gameModes} />
                     <FieldRow label="Perspective" value={game.perspectives} />
                     <FieldRow label="Themes" value={game.themes} />
-                    <FieldRow label="Tags" value={game.tags} />
-                    <FieldRow label="ESRB" value={game.esrb} />
-                    {game.description && (
-                      <div className="description">
-                        <strong>About</strong>
-                        <p>{game.description}</p>
-                      </div>
-                    )}
+                    <FieldRow label="Age rating" value={Object.entries(game.ageRatings || {}).map(([k, v]) => `${k} ${v}`)} />
                   </div>
-
-                  <Videos videos={game.videos || []} />
-                  <Screenshots screenshots={game.images?.screenshots} />
-                  <ReleaseDates dates={game.releaseDates} />
-
+                  <LinkButtons title="🌐 Official links" links={game.websites.map((w) => ({ name: w.label, url: w.url, icon: '🔗' }))} />
+                  <LinkButtons title="🔎 More about this game" links={usefulLinks(game)} />
                   <div className="meta-info">
-                    <FieldRow label="Data sources" value={game.metadata.dataSources.map((s) => SOURCE_LABELS[s] || s)} />
                     <p className="field-row">
-                      <strong>Source pages:</strong>
+                      <strong>Data from</strong>
                       <span>
                         {Object.entries(game.links || {})
                           .filter(([, url]) => url)
@@ -245,8 +410,7 @@ const GameModal = ({ gameId, indexEntry, open, onClose }) => {
                           ))}
                       </span>
                     </p>
-                    <FieldRow label="First seen" value={new Date(game.metadata.firstSeen).toLocaleDateString()} />
-                    <FieldRow label="Last updated" value={new Date(game.metadata.lastUpdated).toLocaleString()} />
+                    <FieldRow label="Updated" value={fmtDateTime(game.metadata.lastUpdated)} />
                   </div>
                 </>
               )}

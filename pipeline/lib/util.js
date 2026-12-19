@@ -10,6 +10,7 @@ export function normTitle(title) {
   if (!title) return '';
   let t = String(title)
     .replace(/[™®©℠]/g, '') // before NFKD, which would turn ™ into "TM"
+    .replace(/\s*\((?:pc|mac|steam|windows|switch|ps[45]|xbox[^)]*|early access|demo)\)\s*$/i, '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -71,13 +72,24 @@ const PLATFORM_BY_IGDB_ID = {
   49: 'Xbox One', 169: 'Xbox Series X|S', 12: 'Xbox 360',
   130: 'Switch', 508: 'Switch 2', 41: 'Wii U', 37: '3DS',
   34: 'Android', 39: 'iOS', 82: 'Browser',
-  471: 'Meta Quest 3', 386: 'Meta Quest 2', 384: 'Oculus Quest', 162: 'Oculus VR', 163: 'SteamVR'
+  471: 'Meta Quest 3', 386: 'Meta Quest 2', 384: 'Oculus Quest', 162: 'Oculus VR', 163: 'SteamVR',
+  // retro: one familiar name per console family (Famicom = NES, Super Famicom = SNES, New 3DS = 3DS)
+  18: 'NES', 99: 'NES', 51: 'NES', 19: 'SNES', 58: 'SNES', 306: 'SNES', 4: 'N64', 21: 'GameCube', 5: 'Wii',
+  20: 'DS', 159: 'DSi', 137: '3DS', 24: 'Game Boy Advance', 33: 'Game Boy', 22: 'Game Boy Color',
+  7: 'PS1', 8: 'PS2', 38: 'PSP', 11: 'Xbox', 23: 'Dreamcast', 32: 'Saturn', 29: 'Mega Drive', 78: 'Sega CD',
+  35: 'Game Gear', 64: 'Master System', 30: 'Sega 32X', 52: 'Arcade', 13: 'DOS', 16: 'Amiga', 15: 'C64',
+  26: 'ZX Spectrum', 25: 'Amstrad CPC', 27: 'MSX', 80: 'Neo Geo', 79: 'Neo Geo', 59: 'Atari 2600', 62: 'Atari Jaguar',
+  170: 'Stadia', 87: 'Virtual Boy', 86: 'TurboGrafx-16', 150: 'TurboGrafx-16', 74: 'Windows Phone', 55: 'Mobile',
+  34: 'Android', 39: 'iOS', 14: 'Mac', 3: 'Linux', 6: 'PC'
 };
 
 export function platformLabel(p) {
   if (!p) return null;
   if (typeof p === 'string') return p;
-  return PLATFORM_BY_IGDB_ID[p.id] || p.abbreviation || p.name || null;
+  if (PLATFORM_BY_IGDB_ID[p.id]) return PLATFORM_BY_IGDB_ID[p.id];
+  // a readable name beats a cryptic abbreviation ("NGC", "sfam")
+  if (p.name && p.name.length <= 18) return p.name;
+  return p.abbreviation || p.name || null;
 }
 
 /** Normalise RAWG/Steam platform names onto the same labels as IGDB. */

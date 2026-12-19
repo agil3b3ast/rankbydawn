@@ -2,16 +2,18 @@ import React, { useMemo, useState, useDeferredValue } from 'react';
 import FilterSortBar from './FilterSortBar';
 import { ScoreBadge, CrackBadge, scoreTier } from './Badges';
 import { filterGames, sortGames } from './filters';
+import { searchGames } from './search';
+import { num, compact, yearOf } from './format';
 import { todayIso } from './data';
 import { useInfinite } from './useInfinite';
 
 const Bar = ({ value, label }) =>
   value == null ? (
-    <span className="mini-bar empty" title={`${label}: no data`}>–</span>
+    <span className="mini-bar empty" title={`${label}: no data`}><b><small className="bar-label">{label}</small> –</b></span>
   ) : (
     <span className={`mini-bar ${scoreTier(value)}`} title={`${label}: ${value}`}>
       <i style={{ width: `${value}%` }} />
-      <b>{value}</b>
+      <b><small className="bar-label">{label}</small> {value}</b>
     </span>
   );
 
@@ -23,16 +25,15 @@ function Row({ game, position, onClick }) {
       <span className="rank-main">
         <span className="rank-name">{game.name}</span>
         <span className="rank-sub">
-          {(game.releaseDate || '').slice(0, 4)} · {game.genres.slice(0, 2).join(', ')} · {game.platforms.slice(0, 3).join(' · ')}
-          {game.rank && game.rank !== position && <em> · #{game.rank} overall</em>}
+          {yearOf(game.releaseDate)} · {game.genres.slice(0, 2).join(', ')} · {game.platforms.slice(0, 3).join(' · ')}
+          {game.rank && game.rank !== position && <em> · #{num(game.rank)} all time</em>}
         </span>
       </span>
       <span className="rank-metrics">
         <Bar value={game.rating.critic} label="Critics" />
         <Bar value={game.rating.user} label="Players" />
-        <span className="rank-meta" title="Confidence / popularity percentile">
-          <small>conf {game.conf ?? 0}%</small>
-          <small>pop {game.pop ?? 0}</small>
+        <span className="rank-meta">
+          <small>{compact(game.rating.count)} ratings</small>
         </span>
       </span>
       <span className="rank-side">
@@ -43,7 +44,7 @@ function Row({ game, position, onClick }) {
   );
 }
 
-export default function RankingsPage({ games, platforms, genres, dataSources, onGameClick }) {
+export default function RankingsPage({ games, platforms, genres, onGameClick }) {
   const [filters, setFilters] = useState({});
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('score');
@@ -51,7 +52,7 @@ export default function RankingsPage({ games, platforms, genres, dataSources, on
   const today = todayIso();
 
   const rankable = useMemo(
-    () => games.filter((g) => g.rankScore != null && (g.conf || 0) >= 35 && g.releaseDate && g.releaseDate <= today),
+    () => games.filter((g) => g.rank && g.releaseDate && g.releaseDate <= today),
     [games, today]
   );
   const years = useMemo(
@@ -59,7 +60,10 @@ export default function RankingsPage({ games, platforms, genres, dataSources, on
     [rankable]
   );
   const list = useMemo(
-    () => sortGames(filterGames(rankable, filters, deferredSearch), sort),
+    () => {
+      const base = filterGames(deferredSearch.trim() ? searchGames(rankable, deferredSearch) : rankable, filters);
+      return sortGames(base, sort);
+    },
     [rankable, filters, deferredSearch, sort]
   );
   const [shown, sentinel] = useInfinite(list.length, 50, `${JSON.stringify(filters)}|${deferredSearch}|${sort}`);
@@ -69,15 +73,15 @@ export default function RankingsPage({ games, platforms, genres, dataSources, on
       <header className="page-header">
         <h1>🏆 Rankings</h1>
         <p>
-          GameHub Score blends critics (Metacritic, OpenCritic, IGDB) and players (Steam, IGDB, RAWG, Metacritic users).
-          Rankings use a confidence-weighted score, so a few perfect votes can’t beat a proven classic.
+          Critics (Metacritic, OpenCritic, IGDB) and players (Steam, Metacritic users, IGDB, RAWG) averaged into one score.
+          Only games with at least 300 player ratings or 8 critic reviews are ranked, and games with fewer ratings are pulled
+          towards the average, so a handful of perfect votes can’t beat a proven classic.
         </p>
       </header>
       <FilterSortBar
         platforms={platforms}
         genres={genres}
         years={years}
-        dataSources={dataSources}
         filters={filters}
         onFilter={setFilters}
         sort={sort}
@@ -85,8 +89,13 @@ export default function RankingsPage({ games, platforms, genres, dataSources, on
         searchQuery={search}
         onSearch={setSearch}
         resultCount={list.length}
-        sorts={['score', 'critic', 'user', 'popularity', 'trend', 'value', 'deal']}
+        sorts={['score', 'critic', 'user', 'popularity', 'trend', 'deal']}
       />
+      <div className="rank-head" aria-hidden="true">
+        <span>#</span><span /><span>Game</span>
+        <span className="rank-head-metrics"><span>Critics</span><span>Players</span><span /></span>
+        <span>Score</span>
+      </div>
       <ol className="rank-list">
         {list.slice(0, shown).map((g, i) => (
           <Row key={g.id} game={g} position={i + 1} onClick={() => onGameClick(g)} />

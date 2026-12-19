@@ -1,60 +1,35 @@
-import React, { useState } from 'react';
-import { SOURCE_LABELS } from './data';
+import React from 'react';
+import { num, compact } from './format';
 
-function StatBox({ value, label, color, extra }) {
-  return (
-    <div className="column is-narrow">
-      <div className="box stat-box" style={{ borderColor: color, boxShadow: `0 4px 20px ${color}44` }}>
-        <div className="stat-value">{value}</div>
-        <div className="stat-label" style={{ color }}>{label}</div>
-        {extra && <div className="stat-extra">{extra}</div>}
-      </div>
-    </div>
-  );
-}
-
+// Compact header: what the site is, a search box, and freshness — the content
+// (trending, upcoming, best) starts right below, above the fold.
 const HeroSection = ({ meta, totalGames, onSearch }) => {
-  const [q, setQ] = useState('');
-  const sources = Object.keys(meta?.bySource || {});
-  const updated = meta?.generatedAt ? new Date(meta.generatedAt).toLocaleString() : null;
-
+  const updated = meta?.generatedAt ? new Date(meta.generatedAt) : null;
+  const hoursAgo = updated ? Math.max(0, Math.round((Date.now() - updated) / 3600000)) : null;
+  const sources = Object.keys(meta?.bySource || {}).length;
   return (
-    <section className="hero is-link is-bold is-medium has-background-primary-gradient" style={{ position: 'relative', overflow: 'hidden' }}>
-      <div className="hero-glow">
-        <svg width="100%" height="77" viewBox="0 0 1440 77" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M0,76 C480,4 960,4 1440,76" stroke="#18ede5" strokeWidth="9" fill="none" strokeOpacity="0.35" />
-          <path d="M0,56 Q720,0 1440,56" stroke="#ff40fd" strokeWidth="5" fill="none" strokeOpacity="0.22" />
-          <path d="M0,40 Q720,56 1440,40" stroke="#ffd803" strokeWidth="3" fill="none" strokeOpacity="0.17" />
-        </svg>
-      </div>
-      <div className="hero-body" style={{ position: 'relative', zIndex: 2 }}>
-        <div className="container has-text-centered">
-          <h1 className="hero-section-title">Next-Gen Game Discovery</h1>
-          <h2 className="hero-section-subtitle">Every upcoming and released game, refreshed automatically every day</h2>
-          <form
-            className="hero-search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (q.trim()) onSearch(q.trim());
-            }}
-          >
-            <input type="search" placeholder="Search any game…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search games" />
-            <button type="submit">Search</button>
-          </form>
-          <div className="mt-5" style={{ animation: 'slideUp 1.2s 0.4s both' }}>
-            <div className="columns is-multiline is-centered" style={{ gap: '24px', justifyContent: 'center' }}>
-              <StatBox value={totalGames.toLocaleString()} label="Games" color="#18ede5" />
-              <StatBox value={(meta?.upcoming ?? 0).toLocaleString()} label="Upcoming" color="#ff40fd" />
-              <StatBox
-                value={sources.length}
-                label="Data sources"
-                color="#ffd803"
-                extra={sources.map((s) => SOURCE_LABELS[s] || s).join(' · ')}
-              />
-            </div>
-            {updated && <p className="hero-updated">Last update: {updated}</p>}
-          </div>
-        </div>
+    <section className="hero-compact">
+      <div className="container">
+        <h1 className="hero-section-title">Every game. Every score. Updated daily.</h1>
+        <p className="hero-section-subtitle">
+          Critics and players from {sources || 'many'} sources combined into one honest score, plus what's trending, what's coming and whether it's cracked.
+        </p>
+        <form
+          className="hero-search"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const q = new FormData(e.currentTarget).get('q');
+            if (String(q).trim()) onSearch(String(q).trim());
+          }}
+        >
+          <input name="q" type="search" placeholder="Try “gta 6”, “elden ring”, “best rpg”…" aria-label="Search games" enterKeyHint="search" />
+          <button type="submit">Search</button>
+        </form>
+        <p className="hero-updated">
+          {num(totalGames)} games · {compact(meta?.upcoming ?? 0)} upcoming · {meta?.ranked ? `${compact(meta.ranked)} ranked · ` : ''}
+          {hoursAgo != null && (hoursAgo < 1 ? 'updated less than an hour ago' : `updated ${hoursAgo} h ago`)}
+        </p>
       </div>
     </section>
   );

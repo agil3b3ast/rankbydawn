@@ -17,6 +17,31 @@ const GENRE_MAP = {
 };
 const normGenre = (g) => GENRE_MAP[g] || g;
 
+// most defining first: "Racing" says more about a game than "Adventure"
+const GENRE_PRIORITY = [
+  'MOBA', 'MMO', 'Fighting', 'Racing', 'Sports', 'Card & Board', 'Music & Rhythm', 'Visual Novel', 'Point & Click', 'Quiz',
+  'Pinball', 'Strategy', 'Simulation', 'RPG', 'Platformer', 'Shooter', 'Hack and Slash', 'Puzzle', 'Action-Adventure',
+  'Adventure', 'Action', 'Arcade', 'Indie', 'Casual', 'Family', 'Educational'
+];
+const genreRank = (g) => { const i = GENRE_PRIORITY.indexOf(g); return i < 0 ? 99 : i; };
+
+/**
+ * Genres with the main one first. IGDB lists genres by id, not relevance (Breath of
+ * the Wild: "Puzzle, Adventure"), so the main genre is one both IGDB and RAWG agree
+ * on; failing that "Action" (RAWG) + "Adventure" (IGDB) means Action-Adventure.
+ */
+export function orderGenres(igdbGenres = [], rawgGenres = [], themes = []) {
+  const a = uniq(igdbGenres.map(normGenre));
+  const b = uniq(rawgGenres.map(normGenre));
+  const both = a.filter((g) => b.includes(g) && g !== 'Indie');
+  let main;
+  if (both.length) main = both.sort((x, y) => genreRank(x) - genreRank(y))[0];
+  else if (b.includes('Action') && a.includes('Adventure')) main = 'Action-Adventure';
+  else main = [...a, ...b].filter((g) => g !== 'Indie').sort((x, y) => genreRank(x) - genreRank(y))[0];
+  const extra = themes.filter((t) => ['Horror', 'Survival'].includes(t));
+  return uniq([main, ...a, ...b, ...extra]);
+}
+
 /** "FromSoftware" and "FromSoftware, Inc." are the same company. */
 const companyKey = (n) =>
   String(n).toLowerCase().replace(/[,.]?\s*\b(inc|ltd|llc|co|corp|corporation|gmbh|s\.?a|s\.?r\.?l|limited|k\.?k|plc)\b\.?/g, '').replace(/[^a-z0-9]/g, '');
@@ -80,11 +105,26 @@ export function mergeCatalog(store, now = Date.now()) {
     return best;
   };
 
-  // 1) IGDB is the backbone
+  // 1) IGDB is the backbone (cancelled games are left out)
+  const steamOwners = new Map();
   for (const rec of Object.values(store.igdb)) {
+    if (rec.steamId) (steamOwners.get(rec.steamId) || steamOwners.set(rec.steamId, []).get(rec.steamId)).push(rec);
+  }
+  // when several entries share one Steam app (a trilogy pointing at its Legendary
+  // Edition), only the entry named like the app keeps its reviews and prices
+  const steamOwner = new Map();
+  for (const [sid, recs] of steamOwners) {
+    if (recs.length === 1) { steamOwner.set(sid, recs[0].id); continue; }
+    const appName = normTitle(store.steam[sid]?.name || store.steam[sid]?.quick?.name || '');
+    const named = recs.find((r) => normTitle(r.name) === appName);
+    steamOwner.set(sid, named ? named.id : null);
+  }
+  for (const rec of Object.values(store.igdb)) {
+    if (rec.status === 'cancelled') continue;
     const uid = `igdb-${rec.id}`;
-    games.set(uid, { uid, igdb: rec });
-    if (rec.steamId) bySteam.set(rec.steamId, uid);
+    const ownsSteam = !rec.steamId || steamOwner.get(rec.steamId) === rec.id;
+    games.set(uid, { uid, igdb: rec, noSteam: !ownsSteam });
+    if (rec.steamId && ownsSteam) bySteam.set(rec.steamId, uid);
     for (const ms of rec.msIds || []) byMs.set(ms, uid);
     indexTitle(rec.name, uid);
   }
@@ -98,7 +138,7 @@ export function mergeCatalog(store, now = Date.now()) {
       continue;
     }
     const released = rec.released ? Date.parse(rec.released) : null;
-    const notable = rec.added >= 50 || (released && released > now - 60 * DAY && rec.added >= 5) || (rec.tba && rec.added >= 20);
+    const notable = rec.added >= 300 || (released && released > now - 60 * DAY && rec.added >= 10) || (rec.tba && rec.added >= 50);
     if (!notable || !rec.backgroundImage) continue;
     const uid = `rawg-${rec.id}`;
     games.set(uid, { uid, rawg: rec });
@@ -136,10 +176,21 @@ export function mergeCatalog(store, now = Date.now()) {
     }
   }
 
-  // 5) Build unified records
+  // 5) OpenCritic: the id GameStatus knows, else title + year (never adds games)
+  const byOcId = new Map();
+  for (const w of games.values()) if (w.gs?.opencriticId) byOcId.set(Number(w.gs.opencriticId), w.uid);
+  for (const rec of Object.values(store.opencritic || {})) {
+    const uid = byOcId.get(Number(rec.id)) || findByTitle(rec.name, yearOf(rec.released));
+    const w = uid && games.get(uid);
+    if (w && (!w.oc || (rec.reviews || 0) > (w.oc.reviews || 0))) w.oc = rec;
+  }
+
+  // 6) Build unified records
   const out = [];
   for (const w of games.values()) {
-    const steamId = w.igdb?.steamId || w.gs?.steamId || null;
+    const mc = store.metacritic?.[w.uid];
+    if (mc?.slug) w.mc = mc;
+    const steamId = w.noSteam ? null : w.igdb?.steamId || w.gs?.steamId || null;
     const rec = steamId ? store.steam[steamId] : null;
     const steam = rec?.ok ? rec : null;
     const quick = rec?.quick?.ok ? rec.quick : null;
@@ -148,43 +199,102 @@ export function mergeCatalog(store, now = Date.now()) {
   return out;
 }
 
-/** Crack / DRM status from GameStatus, or the best honest inference. */
-function crackStatus({ gs, platforms, stores, releaseDate, now }) {
+/**
+ * Crack / DRM status, cross-checking every source. Confirmed facts come from
+ * GameStatus (crack date, or tracked and still uncracked); everything else is an
+ * inference that says so (`source: 'inferred'`, `confidence: 'likely'`):
+ *  - GOG edition                → DRM-free: nothing to crack
+ *  - free-to-play / online-only → no crack needed (server-side game)
+ *  - Steam "drm_notice" Denuvo  → protected, crack not confirmed
+ *  - Steam store page without any third-party DRM notice (Steam DRM only) → weak DRM,
+ *    games like this are normally cracked within days of release
+ */
+export function crackStatus({ gs, platforms, stores, releaseDate, now, steam, genres = [], quick }) {
   const today = new Date(now).toISOString().slice(0, 10);
   const released = releaseDate && releaseDate <= today;
-  const drm = gs
-    ? { drm: gs.protections || null, denuvo: !!gs.denuvo, hypervisor: !!gs.hypervisor, offlineActivation: !!gs.offlineActivation }
-    : {};
-  if (gs) {
-    if (gs.crackDate) {
-      const rd = gs.releaseDate || releaseDate;
-      return { status: 'cracked', crackDate: gs.crackDate, daysToCrack: rd ? Math.max(0, daysBetween(rd, gs.crackDate)) : null, source: 'GameStatus', ...drm };
-    }
-    const rd = gs.releaseDate || releaseDate;
-    if (rd && rd <= today) return { status: 'uncracked', daysUncracked: daysBetween(rd, today), source: 'GameStatus', ...drm };
-    return { status: 'unreleased', source: 'GameStatus', ...drm };
+  const drmNotice = steam?.drmNotice || null;
+  const steamDenuvo = /denuvo/i.test(drmNotice || '');
+  const launcher = String(steam?.extAccount || '').replace(/\s*account\s*$/i, '').trim() || null;
+  const drm = {
+    drm: gs?.protections || drmNotice || null,
+    denuvo: !!gs?.denuvo || steamDenuvo,
+    hypervisor: !!gs?.hypervisor,
+    offlineActivation: !!gs?.offlineActivation,
+    launcher
+  };
+  for (const k of Object.keys(drm)) if (!drm[k]) delete drm[k];
+  // console-only: GameStatus also tracks console emulation, which is not a PC crack
+  if (!platforms.includes('PC')) return { status: 'n/a', note: 'Console-only: PC cracks do not apply' };
+  const rd = releaseDate || gs?.releaseDate;
+  const isFree = quick?.isFree || steam?.isFree;
+  const online = genres.includes('MMO') || genres.includes('Massively Multiplayer') ||
+    (steam?.categories || []).some((c) => /^MMO$|Online PvP$/i.test(c)) && !(steam?.categories || []).includes('Single-player');
+  // free-to-play / online-only: a crack is meaningless, even if a tracker lists it as uncracked
+  if (released && (isFree || online))
+    return { status: 'online', note: isFree ? 'Free-to-play: nothing to crack' : 'Online-only game: it runs on the publisher’s servers', source: 'inferred', ...drm };
+  if (gs?.crackDate) {
+    return { status: 'cracked', crackDate: gs.crackDate, daysToCrack: rd ? Math.max(0, daysBetween(rd, gs.crackDate)) : null, source: 'GameStatus', ...drm };
   }
-  if (!platforms.includes('PC')) return { status: 'n/a', note: 'No PC version' };
-  if (stores.some((s) => s.name === 'GOG')) return { status: 'drm-free', note: 'DRM-free edition on GOG: no crack needed', source: 'inferred' };
-  if (!released) return { status: 'unreleased', source: 'inferred' };
-  return { status: 'unknown', note: 'Not tracked yet' };
+  if (gs && rd && rd <= today) {
+    const light = !drm.denuvo && !drm.hypervisor && (!gs.protections || /^(steam|none|-)?$/i.test(String(gs.protections).trim()));
+    return {
+      status: 'uncracked',
+      daysUncracked: daysBetween(rd, today),
+      note: light ? 'No crack released yet, but it only has light protection (no Denuvo)' : null,
+      source: 'GameStatus',
+      ...drm
+    };
+  }
+  if (gs || !released) return { status: 'unreleased', note: releaseDate ? null : 'PC version not dated yet', source: gs ? 'GameStatus' : 'inferred', ...drm };
+
+  if (stores.some((s) => s.name === 'GOG')) return { status: 'drm-free', note: 'DRM-free edition on GOG: nothing to crack', source: 'inferred', ...drm };
+  if (steamDenuvo) return { status: 'protected', note: 'Protected by Denuvo; no crack confirmed by our sources', source: 'inferred', ...drm };
+  if (steam && released && daysBetween(releaseDate, today) >= 7)
+    return {
+      status: 'weak-drm',
+      note: launcher
+        ? `Only Steam DRM plus a ${launcher} account: games like this are usually cracked within days`
+        : 'Only Steam’s own DRM (no Denuvo or third-party DRM): games like this are usually cracked within days',
+      source: 'inferred',
+      ...drm
+    };
+  return { status: 'unknown', note: 'Not tracked by our sources yet', ...drm };
 }
 
 function toUnified(w, steam, quick, steamId, store, now) {
-  const { igdb, rawg, gs } = w;
+  const { igdb, rawg, gs, mc, oc } = w;
   const name = igdb?.name || rawg?.name || gs?.title;
 
   let releaseDate = '', precision = 'tba';
   if (igdb?.first) { releaseDate = unixToIso(igdb.first); precision = igdb.precision || 'day'; }
   else if (rawg?.released && !rawg.tba) { releaseDate = rawg.released; precision = 'day'; }
   else if (gs?.releaseDate) { releaseDate = gs.releaseDate; precision = 'day'; }
+  // IGDB has no date (or only a year/TBA) but Steam says it is out: trust Steam
+  const steamTs = quick?.releaseTs || null;
+  const steamOut = steamTs && !quick?.comingSoon && steamTs * 1000 <= now;
+  if (steamOut && (precision === 'tba' || (!igdb?.first && !rawg?.released))) {
+    releaseDate = unixToIso(steamTs);
+    precision = 'day';
+  }
+  // Playable in early access while the 1.0 release is still ahead: for players it is out
+  // (it has reviews, players and a price), so list it as released and keep the 1.0 date apart.
+  let fullRelease = null;
+  const todayIso = new Date(now).toISOString().slice(0, 10);
+  const eaDate = igdb?.earlyAccess && igdb.earlyAccess <= todayIso ? igdb.earlyAccess : steamOut ? unixToIso(steamTs) : null;
+  if (releaseDate && releaseDate > todayIso && eaDate && eaDate <= todayIso) {
+    fullRelease = { date: releaseDate, precision };
+    releaseDate = eaDate;
+    precision = 'day';
+  }
 
   const reviews = quick?.reviews || steam?.reviews || null;
-  const metacritic = gs?.metascore || steam?.metacritic?.score || rawg?.metacritic || null;
+  const metacritic = mc?.metascore || gs?.metascore || steam?.metacritic?.score || rawg?.metacritic || null;
   const sources = uniq([
     igdb && 'igdb', rawg && 'rawg', (steam || quick) && 'steam', gs && 'gamestatus', w.gamePass && 'gamepass',
-    metacritic && 'metacritic', gs?.opencriticRecommend && 'opencritic'
+    (metacritic || mc?.userScore) && 'metacritic', (oc?.score || gs?.opencriticRecommend) && 'opencritic'
   ]);
+  const pop = (igdb && store.popularity?.igdb?.[igdb.id]) || {};
+  const chart = (steamId && store.popularity?.steamTop?.[steamId]) || null;
   const hype = igdb?.hypes || 0;
 
   // images
@@ -205,16 +315,27 @@ function toUnified(w, steam, quick, steamId, store, now) {
     .map((id) => ({ type: 'youtube', id, name: (igdb?.videos || []).find((v) => v.id === id)?.name || '' }))
     .concat((steam?.movies || []).map((m) => ({ type: 'steam', name: m.name, thumb: m.thumb, url: m.mp4 || m.webm, hls: m.hls })));
 
-  const description = (steam?.about || rawg?.description || [igdb?.summary, igdb?.storyline].filter(Boolean).join('\n\n'))
+  // Steam "About" texts are sometimes all-caps marketing: prefer RAWG/IGDB then
+  const shouting = (t) => {
+    const letters = (t || '').replace(/[^A-Za-z]/g, '');
+    return letters.length > 80 && letters.replace(/[^A-Z]/g, '').length / letters.length > 0.5;
+  };
+  const steamAbout = shouting(steam?.about) ? '' : steam?.about;
+  const description = (steamAbout || rawg?.description || [igdb?.summary, igdb?.storyline].filter(Boolean).join('\n\n'))
     .replace(/[ \t\u00a0]+\n/g, '\n')
     .replace(/\n[ \t\u00a0]+/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
   const summary = igdb?.summary || steam?.shortDescription || truncate(description, 300);
 
-  const genres = uniq([...(igdb?.genres || []), ...(rawg?.genres || [])].map(normGenre));
-  const platforms = sortPlatforms([...(igdb?.platforms || []), ...(rawg?.platforms || []), ...(gs ? ['PC'] : [])]);
-  const tags = uniq([...(igdb?.themes || []), ...(igdb?.modes || []), ...(rawg?.tags || [])]).slice(0, 16);
+  const genres = orderGenres(igdb?.genres, rawg?.genres, igdb?.themes);
+  // GameStatus also tracks console games (emulation), so it only proves a PC version with a Steam id
+  const platforms = sortPlatforms([...(igdb?.platforms || []), ...(rawg?.platforms || []), ...(gs?.steamId || steamId ? ['PC'] : [])]);
+  const tags = uniq(rawg?.tags || []).filter((t) => !genres.includes(t)).slice(0, 12);
+  // the PC release specifically (a console game may come to PC much later, or never)
+  const igdbDates = igdb?.releaseDates || [];
+  const pcRow = igdbDates.find((r) => r.platform === 'PC' && !r.kind) || igdbDates.find((r) => r.platform === 'PC');
+  const pcReleaseDate = steamOut ? unixToIso(steamTs) : fullRelease ? releaseDate : pcRow?.date || (igdbDates.length ? null : releaseDate) || null;
 
   // store links
   const stores = [];
@@ -235,8 +356,8 @@ function toUnified(w, steam, quick, steamId, store, now) {
     igdb: igdb?.url || null,
     rawg: rawg ? `https://rawg.io/games/${rawg.slug}` : null,
     steam: steamId ? `https://store.steampowered.com/app/${steamId}` : null,
-    metacritic: steam?.metacritic?.url || rawg?.metacriticUrl || null,
-    opencritic: gs?.opencriticUrl || (gs?.opencriticId ? `https://opencritic.com/game/${gs.opencriticId}/${slugify(name)}` : null),
+    metacritic: mc ? `https://www.metacritic.com/game/${mc.slug}/` : steam?.metacritic?.url || rawg?.metacriticUrl || null,
+    opencritic: oc?.url || gs?.opencriticUrl || (gs?.opencriticId ? `https://opencritic.com/game/${gs.opencriticId}/${slugify(name)}` : null),
     gamestatus: gs ? `https://gamestatus.info/${gs.slug}/en` : null
   };
 
@@ -251,8 +372,16 @@ function toUnified(w, steam, quick, steamId, store, now) {
   // Raw per-source signals; metrics.js turns them into scores, ranks and indices.
   const signals = {
     metacritic,
+    metacriticCount: mc?.criticCount || 0,
     metacriticPlatforms: rawg?.metacriticPlatforms || [],
-    opencriticRecommend: gs?.opencriticRecommend || null,
+    mcUser: mc?.userScore ?? null,
+    mcUserCount: mc?.userCount || 0,
+    opencritic: oc?.score || null,
+    opencriticTier: oc?.tier || null,
+    opencriticReviews: oc?.reviews || 0,
+    opencriticRecommend: oc?.recommend || gs?.opencriticRecommend || null,
+    pop, // IGDB popularity ranks (1 = top): visits, playing, want, peak24h, topSeller, wishlist, twitch
+    steamChart: chart,
     igdbCritic: igdb?.critic ?? null,
     igdbCriticCount: igdb?.criticCount || 0,
     igdbUser: igdb?.user ?? null,
@@ -282,17 +411,27 @@ function toUnified(w, steam, quick, steamId, store, now) {
     releaseDate,
     releaseDatePrecision: precision,
     releaseLabel: releaseLabel(releaseDate, precision),
-    releaseDates: igdb?.releaseDates || [],
+    releaseDates: igdbDates,
+    earlyAccess: fullRelease ? releaseDate : igdb?.earlyAccess || null,
+    inEarlyAccess: !!fullRelease,
+    fullRelease,
+    status: igdb?.status || null,
+    ageRatings: igdb?.ageRatings || {},
+    similar: (igdb?.similar || []).map((id) => `igdb-${id}`),
+    dlcs: igdb?.dlcs || [],
+    requirements: steam?.requirements || null,
     platforms,
     genres,
     tags,
     themes: igdb?.themes || [],
+    adult: isAdult(igdb, rawg),
     gameModes: igdb?.modes || [],
     perspectives: igdb?.perspectives || [],
     franchises: igdb?.franchises || [],
     developers: uniqCompanies([...(igdb?.developers || []), ...(steam?.developers || []), ...(rawg?.developers || [])]),
     publishers: uniqCompanies([...(igdb?.publishers || []), ...(steam?.publishers || []), ...(rawg?.publishers || [])]),
     summary,
+    storyline: igdb?.storyline || '',
     description,
     hype,
     images: { card, cover: igdbImage(igdb?.cover, 'cover_big') || card, background, screenshots },
@@ -307,21 +446,30 @@ function toUnified(w, steam, quick, steamId, store, now) {
     discount,
     gamePass: w.gamePass ? [...w.gamePass] : [],
     isAAA: !!gs?.isAAA || hype >= 150,
-    crack: crackStatus({ gs, platforms, stores, releaseDate, now }),
-    esrb: rawg?.esrb || null,
+    crack: crackStatus({ gs, platforms, stores, releaseDate: pcReleaseDate, now, steam, quick, genres }),
+    esrb: igdb?.ageRatings?.ESRB || rawg?.esrb || null,
     playtime: rawg?.playtime || null,
     signals,
     metadata: { firstSeen, lastUpdated, dataSources: sources }
   };
 }
 
-const CRACK_CODES = { cracked: 'cracked', uncracked: 'uncracked', 'drm-free': 'drm-free', unreleased: 'unreleased' };
+const CRACK_CODES = Object.fromEntries(['cracked', 'uncracked', 'drm-free', 'unreleased', 'weak-drm', 'protected', 'online'].map((k) => [k, k]));
 
 /**
  * Lightweight projection used by the list/grid views. It is loaded in one go,
  * so only fields needed to render, filter and sort cards live here; everything
  * else is in data/games/<id>.json.
  */
+// Adult-only (erotic) games are hidden from the home page and default lists.
+// Only strong signals count: plenty of mainstream games carry a "Nudity" tag.
+const ADULT_TAGS = new Set(['nsfw', 'hentai', 'porn', 'erotic', 'adult-game', 'sex-game', 'porn-game', 'for-adults-only', 'giantess-hentai']);
+export function isAdult(igdb, rawg) {
+  if ((igdb?.themes || []).includes('Erotic')) return true;
+  if (/adults only/i.test(rawg?.esrb || '') || /^AO$/i.test(igdb?.ageRatings?.ESRB || '')) return true;
+  return (rawg?.tags || []).some((t) => ADULT_TAGS.has(String(t).toLowerCase()));
+}
+
 export function toIndexEntry(g) {
   const m = g.metrics || {};
   const e = {
@@ -334,8 +482,7 @@ export function toIndexEntry(g) {
     rating: { score: m.hub ?? 0, count: m.votes || 0 },
     hype: g.hype,
     popularity: m.engagement || 0,
-    image: g.images.card,
-    sources: g.metadata.dataSources
+    image: g.images.card
   };
   if (m.critic != null) e.rating.critic = m.critic;
   if (m.user != null) e.rating.user = m.user;
@@ -344,7 +491,8 @@ export function toIndexEntry(g) {
   if (m.popularity != null) e.pop = m.popularity;
   if (m.hypeIndex != null) e.hypeIdx = m.hypeIndex;
   if (m.trend != null) e.trend = m.trend;
-  if (m.value != null) e.value = m.value;
+  if (m.hot != null) e.hot = m.hot;
+  if (m.chart) e.chart = m.chart.rank;
   if (m.rank?.overall) e.rank = m.rank.overall;
   if (CRACK_CODES[g.crack?.status]) e.crack = CRACK_CODES[g.crack.status];
   if (g.crack?.denuvo) e.denuvo = true;
@@ -352,5 +500,50 @@ export function toIndexEntry(g) {
   if (g.discount) e.discount = g.discount;
   if (g.gamePass.length) e.gamePass = g.gamePass;
   if (g.isAAA) e.isAAA = true;
+  if (g.adult) e.adult = true;
+  if (g.inEarlyAccess) e.ea = true;
   return e;
+}
+
+// Compact wire format for the browser: short keys, dictionary-coded platforms
+// and genres, shortened image URLs. src/data.js expands it back into the
+// index-entry shape, so the UI never sees the packed form.
+const PACK_KEYS = {
+  hype: 'h', popularity: 'po', rankScore: 'rs', conf: 'cf', pop: 'pp', hypeIdx: 'hi', trend: 't', hot: 'ho',
+  chart: 'ch', rank: 'r', crack: 'k', denuvo: 'dv', price: 'pr', discount: 'dc', gamePass: 'gp', isAAA: 'a', adult: 'x', ea: 'ea'
+};
+const PRECISION_CODE = { month: 'm', quarter: 'q', year: 'y', tba: 't' };
+
+export function packImage(url) {
+  if (!url) return undefined;
+  let m = url.match(/^https:\/\/images\.igdb\.com\/igdb\/image\/upload\/(.+)\.jpg$/);
+  if (m) return `i:${m[1]}`;
+  m = url.match(/^https:\/\/media\.rawg\.io\/media\/(.+)$/);
+  if (m) return `r:${m[1]}`;
+  return url;
+}
+
+export function packIndex(entries) {
+  const dict = { p: [], g: [] };
+  const idx = { p: new Map(), g: new Map() };
+  const code = (k, v) => {
+    if (!idx[k].has(v)) { idx[k].set(v, dict[k].length); dict[k].push(v); }
+    return idx[k].get(v);
+  };
+  const rows = entries.map((e) => {
+    const o = { i: /^igdb-\d+$/.test(e.id) ? Number(e.id.slice(5)) : e.id, n: e.name };
+    if (e.releaseDate) o.d = e.releaseDate;
+    if (PRECISION_CODE[e.releaseDatePrecision]) o.dp = PRECISION_CODE[e.releaseDatePrecision];
+    if (e.platforms?.length) o.p = e.platforms.map((x) => code('p', x));
+    if (e.genres?.length) o.g = e.genres.map((x) => code('g', x));
+    if (e.rating.score) o.s = e.rating.score;
+    if (e.rating.count) o.c = e.rating.count;
+    if (e.rating.critic != null) o.cr = e.rating.critic;
+    if (e.rating.user != null) o.u = e.rating.user;
+    const im = packImage(e.image);
+    if (im) o.im = im;
+    for (const [k, short] of Object.entries(PACK_KEYS)) if (e[k] != null && e[k] !== 0 && e[k] !== false) o[short] = e[k];
+    return o;
+  });
+  return { v: 2, dict, games: rows };
 }

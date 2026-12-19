@@ -1,26 +1,36 @@
 import React from 'react';
 import { ScoreBadge, scoreTier } from './Badges';
 import { CRACK_LABELS } from './data';
+import { num, compact, fmtDate, scoreWords, topPercent } from './format';
 
-function SourceBar({ label, score, count, kind }) {
+// How each source expresses its score, so the number matches what the source shows.
+function sourceValue(b) {
+  if (b.key === 'mcUser' || b.key === 'gsUser') return `${(b.score / 10).toFixed(1)}/10`;
+  if (b.unit === '%') return `${b.score}%`;
+  return `${b.score}`;
+}
+const countLabel = (b) =>
+  b.count ? `${compact(b.count)} ${b.kind === 'critic' ? 'reviews' : b.key === 'steam' ? 'reviews' : 'ratings'}` : '';
+
+function SourceRow({ b }) {
   return (
     <div className="source-bar">
-      <span className="source-bar-label">
-        <i className={`kind-${kind}`}>{kind === 'critic' ? 'Critics' : 'Players'}</i> {label}
+      <span className="source-bar-label" title={b.key === 'steam' && b.adjusted ? `Counted as ${b.adjusted}: % positive adjusted for the number of reviews (SteamDB method)` : ''}>
+        {b.label}
       </span>
-      <span className={`source-bar-track ${scoreTier(score)}`}>
-        <span style={{ width: `${score}%` }} />
+      <span className={`source-bar-track ${scoreTier(b.score)}`}>
+        <span style={{ width: `${b.score}%` }} />
       </span>
       <span className="source-bar-value">
-        {score}
-        {count ? <small> · {count.toLocaleString()}</small> : null}
+        {sourceValue(b)}
+        {b.count ? <small> · {countLabel(b)}</small> : null}
       </span>
     </div>
   );
 }
 
 function Stat({ label, value, hint }) {
-  if (value == null || value === '') return null;
+  if (value == null || value === '' || value === false) return null;
   return (
     <div className="stat" title={hint}>
       <span className="stat-v">{value}</span>
@@ -29,66 +39,101 @@ function Stat({ label, value, hint }) {
   );
 }
 
-const pct = (v) => (v == null ? null : `${v}%`);
-const ordinal = (r, total) => (r ? `#${r.toLocaleString()}${total ? ` / ${total.toLocaleString()}` : ''}` : null);
+const ofTotal = (r, total) => (r ? `#${num(r)}${total ? ` of ${num(total)}` : ''}` : null);
 
-export function MetricsPanel({ game }) {
+function evidenceWords(m) {
+  if (!m.hub) return null;
+  if (m.confidence >= 85) return 'Plenty of reviews and ratings behind this score.';
+  if (m.confidence >= 50) return 'A fair number of reviews and ratings behind this score.';
+  return 'Few reviews or ratings so far: this score may still move a lot.';
+}
+
+export function MetricsPanel({ game, released }) {
   const m = game.metrics || {};
-  if (!m.hub && !m.popularity && !m.hypeIndex) return null;
-  const controversy =
-    m.controversy == null ? null : Math.abs(m.controversy) < 5 ? 'Critics ≈ players' : m.controversy > 0 ? `Critics +${m.controversy}` : `Players +${-m.controversy}`;
+  const critics = (m.breakdown || []).filter((b) => b.kind === 'critic');
+  const players = (m.breakdown || []).filter((b) => b.kind === 'user');
+  if (!m.hub && !critics.length && !players.length && m.hypeIndex == null && m.hot == null) return null;
+  const gap =
+    m.controversy == null || Math.abs(m.controversy) < 6
+      ? null
+      : m.controversy > 0
+        ? `Critics liked it more (+${m.controversy})`
+        : `Players liked it more (+${-m.controversy})`;
+  const chart = m.chart;
   return (
     <div className="modal-section metrics-panel">
-      <h2>📊 Scores & metrics</h2>
-      <div className="metrics-head">
-        {m.hub ? <ScoreBadge score={m.hub} conf={m.confidence} size="xl" /> : null}
-        <div className="metrics-head-text">
-          <strong>GameHub Score {m.hub ? `${m.hub}/100` : '—'}</strong>
-          <span>
-            Critics {m.critic ?? '—'} · Players {m.user ?? '—'} · Confidence {m.confidence ?? 0}%
-            {m.votes ? ` · ${m.votes.toLocaleString()} player ratings` : ''}
-          </span>
+      <h2>📊 Scores</h2>
+      {m.hub ? (
+        <div className="metrics-head">
+          <ScoreBadge score={m.hub} conf={m.confidence} size="xl" />
+          <div className="metrics-head-text">
+            <strong>
+              {scoreWords(m.hub)} · GameHub Score {m.hub}
+            </strong>
+            <span>
+              {m.critic != null && m.user != null
+                ? `Average of critics (${m.critic}) and players (${m.user}).`
+                : m.critic != null
+                  ? `Critics only (${m.critic}): not enough player ratings yet.`
+                  : `Players only (${m.user}): not enough critic reviews yet.`}{' '}
+              {evidenceWords(m)}
+            </span>
+          </div>
         </div>
-      </div>
-      {m.breakdown?.length > 0 && (
-        <div className="source-bars">
-          {m.breakdown.map((b) => <SourceBar key={b.key} {...b} />)}
+      ) : (
+        <p className="muted">{released ? 'Not enough reviews or ratings yet for a score.' : 'Not released yet: no score.'}</p>
+      )}
+      {critics.length > 0 && (
+        <div className="source-group">
+          <h3>
+            Critics {m.critic != null && <b className={scoreTier(m.critic)}>{m.critic}</b>}
+            {m.criticReviews ? <small> · {num(m.criticReviews)} reviews</small> : <small> · too few reviews to count</small>}
+          </h3>
+          {critics.map((b) => <SourceRow key={b.key} b={b} />)}
+        </div>
+      )}
+      {players.length > 0 && (
+        <div className="source-group">
+          <h3>
+            Players {m.user != null && <b className={scoreTier(m.user)}>{m.user}</b>}
+            {m.votes ? <small> · {num(m.votes)} ratings</small> : null}
+          </h3>
+          {players.map((b) => <SourceRow key={b.key} b={b} />)}
         </div>
       )}
       <div className="stats-grid">
-        <Stat label="Overall rank" value={ordinal(m.rank?.overall, m.rank?.total)} hint="Among released games with enough ratings" />
-        <Stat label={`Rank in ${m.rank?.yearOf || 'year'}`} value={ordinal(m.rank?.year, m.rank?.yearTotal)} />
-        <Stat label={`Rank in ${m.rank?.genreName || 'genre'}`} value={ordinal(m.rank?.genre, m.rank?.genreTotal)} />
-        <Stat label="Popularity" value={m.popularity != null ? `top ${100 - m.popularity}%` : null} hint="Percentile of reviews, followers and library adds" />
-        <Stat label="Hype index" value={m.hypeIndex != null ? `${m.hypeIndex}/100` : null} hint="Anticipation among unreleased games" />
-        <Stat label="Trending (7 days)" value={m.trend != null ? `${m.trend}/100` : null} hint={m.trendDelta ? `+${m.trendDelta.toLocaleString()} engagement in 7 days` : ''} />
-        <Stat label="Critics vs players" value={controversy} />
-        <Stat label="Players who finished it" value={pct(m.completion)} hint="RAWG: beaten / (owned + playing + beaten + dropped)" />
-        <Stat label="Players who dropped it" value={pct(m.dropRate)} />
-        <Stat label="Value for money" value={m.value != null ? `${m.value}/100` : null} hint="Score per price, percentile among paid games" />
-        <Stat label="Deal score" value={m.deal || null} hint="Discount × quality" />
-        <Stat label="Average playtime" value={game.playtime ? `${game.playtime} h` : null} />
+        <Stat label="Best games of all time" value={ofTotal(m.rank?.overall, m.rank?.total)} hint="Among notable released games, by confidence-weighted score" />
+        <Stat label={`Best of ${m.rank?.yearOf || ''}`} value={ofTotal(m.rank?.year, m.rank?.yearTotal)} />
+        <Stat label={`Best ${m.rank?.genreName || ''} games`} value={ofTotal(m.rank?.genre, m.rank?.genreTotal)} />
+        <Stat label="Played on Steam this week" value={chart && `#${chart.rank} most played`} hint={chart?.lastWeek ? `Last week: #${chart.lastWeek}` : 'New in the top 100'} />
+        <Stat label="Steam peak players (24h)" value={chart?.peak ? compact(chart.peak) : null} />
+        <Stat label="Trending right now" value={m.trend >= 75 ? topPercent(m.trend) : null} hint="Attention right now (visits, players, Twitch viewers, sales) weighted by how new the game is" />
+        <Stat label="Most followed" value={m.popularity >= 50 ? topPercent(m.popularity) : null} hint="Reviews, followers and library adds across sources" />
+        <Stat label="Most anticipated" value={m.hypeIndex >= 50 ? topPercent(m.hypeIndex) : null} hint="Among unreleased games: wishlists, follows, hype" />
+        <Stat label="Critics vs players" value={gap} />
+        <Stat label="Players who finished it" value={m.completion != null ? `${m.completion}%` : null} hint="RAWG players who marked it as beaten" />
+        <Stat label="Players who dropped it" value={m.dropRate != null ? `${m.dropRate}%` : null} />
+        <Stat label="Average playtime" value={game.playtime ? `${game.playtime} h` : null} hint="RAWG average" />
       </div>
     </div>
   );
 }
 
 export function CrackPanel({ crack }) {
-  if (!crack || crack.status === 'n/a') return null;
+  if (!crack) return null;
   const c = CRACK_LABELS[crack.status] || CRACK_LABELS.unknown;
   let text;
   if (crack.status === 'cracked')
-    text = crack.daysToCrack === 0 ? `Cracked on release day (${crack.crackDate}).` : `Cracked on ${crack.crackDate}, ${crack.daysToCrack} days after release.`;
-  else if (crack.status === 'uncracked') text = `No crack known after ${crack.daysUncracked} days on sale.`;
-  else if (crack.status === 'drm-free') text = crack.note;
-  else if (crack.status === 'unreleased') text = 'Not released yet.';
-  else text = 'This game is not tracked by GameStatus yet.';
-  const drm = [crack.drm, crack.denuvo && 'Denuvo', crack.hypervisor && 'Hypervisor bypass only', crack.offlineActivation && 'Offline activation limits']
+    text = crack.daysToCrack === 0 ? `Cracked on release day (${fmtDate(crack.crackDate)}).` : `Cracked on ${fmtDate(crack.crackDate)}, ${num(crack.daysToCrack)} days after release.`;
+  else if (crack.status === 'uncracked') text = `No crack after ${num(crack.daysUncracked)} days on sale.${crack.note ? ` ${crack.note}.` : ''}`;
+  else if (crack.status === 'unreleased') text = crack.note ? `${crack.note}.` : 'The PC version is not out yet.';
+  else text = `${crack.note || c.hint}.`;
+  const drm = [crack.denuvo && 'Denuvo', crack.drm && !/denuvo/i.test(crack.drm) && crack.drm, crack.hypervisor && 'Hypervisor bypass only', crack.offlineActivation && 'Limited offline activations', crack.launcher && `Requires ${crack.launcher}`]
     .filter(Boolean)
     .filter((v, i, a) => a.indexOf(v) === i);
   return (
     <div className="modal-section crack-panel">
-      <h2>🛡 Crack & DRM status</h2>
+      <h2>🛡 PC crack & DRM</h2>
       <p className={`crack-line ${c.className}`}>
         <span className="crack-icon">{c.icon}</span>
         <span>
@@ -96,7 +141,11 @@ export function CrackPanel({ crack }) {
         </span>
       </p>
       {drm.length > 0 && <p className="crack-drm">Protection: {drm.join(' · ')}</p>}
-      {crack.source && <p className="crack-source">Source: {crack.source}</p>}
+      {crack.source && (
+        <p className="crack-source">
+          {crack.source === 'inferred' ? 'Inferred from store and DRM data, not a confirmed crack report.' : `Source: ${crack.source}.`}
+        </p>
+      )}
     </div>
   );
 }

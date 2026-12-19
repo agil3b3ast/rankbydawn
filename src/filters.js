@@ -13,6 +13,21 @@ const nameOf = (g) => {
   return v;
 };
 
+/** Games enough people know about: ranked, reviewed, followed, trending, on Game Pass or AAA. */
+export const isNotable = (g) =>
+  !!(g.rank || g.rating.count >= 25 || g.hype >= 3 || (g.hypeIdx ?? 0) >= 50 || (g.trend ?? 0) >= 50 || g.gamePass?.length || g.isAAA);
+
+/** Platform families for the "My platforms" preference. */
+export const PLATFORM_FAMILIES = {
+  PC: (p) => p === 'PC' || p === 'Mac' || p === 'Linux' || p === 'Steam Deck',
+  PlayStation: (p) => /PlayStation|^PS/.test(p),
+  Xbox: (p) => /Xbox/.test(p),
+  Switch: (p) => /Switch/.test(p),
+  Mobile: (p) => p === 'iOS' || p === 'Android'
+};
+export const onMyPlatforms = (g, mine) =>
+  !mine?.length || mine.some((f) => (f === 'Game Pass' ? g.gamePass?.length : g.platforms.some(PLATFORM_FAMILIES[f] || (() => false))));
+
 export function filterGames(games, filter, searchQuery = '') {
   const words = fold(searchQuery).split(/\s+/).filter(Boolean);
   return games.filter((game) => {
@@ -22,9 +37,10 @@ export function filterGames(games, filter, searchQuery = '') {
     }
     if (filter.platform && !game.platforms.includes(filter.platform)) return false;
     if (filter.genre && !game.genres.includes(filter.genre)) return false;
-    if (filter.dataSource && !game.sources.includes(filter.dataSource)) return false;
+    if (filter.notable && !isNotable(game)) return false;
+    if (game.adult && !filter.adult) return false;
     if (filter.gamePass && !(game.gamePass || []).some((l) => l !== 'leavingSoon')) return false;
-    if (filter.minScore && (game.rating.score < filter.minScore || (game.conf || 0) < 30)) return false;
+    if (filter.minScore && (game.rating.score < filter.minScore || (game.conf || 0) < 40)) return false;
     if (filter.crack && (game.crack || 'unknown') !== filter.crack) return false;
     if (filter.year && !(game.releaseDate || '').startsWith(filter.year)) return false;
     if (filter.onSale && !(game.discount > 0)) return false;
@@ -32,31 +48,37 @@ export function filterGames(games, filter, searchQuery = '') {
   });
 }
 
+// Vague dates sort after the exact dates of the same period:
+// "March 2027" after 31 March, "Q1 2027" after March, "2027" after December.
+const VAGUE = { day: 0, month: 1, quarter: 2, year: 3 };
+const dateKey = (g) => (g.releaseDatePrecision === 'month' ? g.releaseDate.slice(0, 8) + '31' : g.releaseDate);
 const cmpDate = (a, b) => {
   // TBA (empty date) always sorts last in ascending order
   if (!a.releaseDate && !b.releaseDate) return 0;
   if (!a.releaseDate) return 1;
   if (!b.releaseDate) return -1;
-  return a.releaseDate < b.releaseDate ? -1 : a.releaseDate > b.releaseDate ? 1 : 0;
+  const ka = dateKey(a);
+  const kb = dateKey(b);
+  return ka < kb ? -1 : ka > kb ? 1 : (VAGUE[a.releaseDatePrecision] || 0) - (VAGUE[b.releaseDatePrecision] || 0);
 };
 
 export const SORTS = {
+  relevance: 'Best match',
   releaseDate: 'Release date',
-  score: 'GameHub Score',
-  popularity: 'Popularity',
-  trend: 'Trending',
-  hype: 'Hype',
-  critic: 'Critic score',
-  user: 'Player score',
-  value: 'Value for money',
+  score: 'Best rated',
+  trend: 'Trending now',
+  popularity: 'Most popular',
+  hype: 'Most anticipated',
+  critic: 'Critics’ favourites',
+  user: 'Players’ favourites',
   deal: 'Best deals',
-  name: 'Name'
+  name: 'Name (A–Z)'
 };
 
 export function sortGames(games, sortField, dir = 'desc') {
   const sign = dir === 'asc' ? 1 : -1;
   const by = {
-    name: (a, b) => a.name.localeCompare(b.name) * sign,
+    name: (a, b) => a.name.localeCompare(b.name),
     releaseDate: (a, b) => cmpDate(a, b) * sign || b.popularity - a.popularity,
     score: (a, b) => rankScoreOf(b) - rankScoreOf(a),
     critic: (a, b) => (b.rating.critic ?? -1) - (a.rating.critic ?? -1) || rankScoreOf(b) - rankScoreOf(a),
@@ -64,7 +86,6 @@ export function sortGames(games, sortField, dir = 'desc') {
     popularity: (a, b) => b.popularity - a.popularity,
     trend: (a, b) => (b.trend ?? -1) - (a.trend ?? -1) || b.popularity - a.popularity,
     hype: (a, b) => (b.hypeIdx ?? -1) - (a.hypeIdx ?? -1) || b.hype - a.hype,
-    value: (a, b) => (b.value ?? -1) - (a.value ?? -1),
     deal: (a, b) => (b.discount || 0) * (b.rating.score || 50) - (a.discount || 0) * (a.rating.score || 50)
   }[sortField];
   return by ? [...games].sort(by) : games;

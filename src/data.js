@@ -9,7 +9,46 @@ async function getJson(path) {
   return res.json();
 }
 
-export const loadIndex = () => getJson('index.json');
+// index.json is packed by pipeline/merge.js packIndex(); expand it back into
+// plain entries ({ id, name, releaseDate, rating: { score, ... }, ... }).
+const LONG_KEYS = {
+  h: 'hype', po: 'popularity', rs: 'rankScore', cf: 'conf', pp: 'pop', hi: 'hypeIdx', t: 'trend', ho: 'hot',
+  ch: 'chart', r: 'rank', k: 'crack', dv: 'denuvo', pr: 'price', dc: 'discount', gp: 'gamePass', a: 'isAAA', x: 'adult', ea: 'earlyAccess'
+};
+const PRECISION = { m: 'month', q: 'quarter', y: 'year', t: 'tba' };
+
+export function expandImage(im) {
+  if (!im) return null;
+  if (im.startsWith('i:')) return `https://images.igdb.com/igdb/image/upload/${im.slice(2)}.jpg`;
+  if (im.startsWith('r:')) return `https://media.rawg.io/media/${im.slice(2)}`;
+  return im;
+}
+
+export function unpackIndex(data) {
+  if (Array.isArray(data)) return data; // older, unpacked format
+  const { p = [], g = [] } = data.dict || {};
+  return data.games.map((o) => {
+    const e = {
+      id: typeof o.i === 'number' ? `igdb-${o.i}` : o.i,
+      name: o.n,
+      releaseDate: o.d || '',
+      releaseDatePrecision: PRECISION[o.dp] || 'day',
+      platforms: (o.p || []).map((i) => p[i]),
+      genres: (o.g || []).map((i) => g[i]),
+      rating: { score: o.s || 0, count: o.c || 0 },
+      hype: 0,
+      popularity: 0,
+      image: expandImage(o.im)
+    };
+    if (o.cr != null) e.rating.critic = o.cr;
+    if (o.u != null) e.rating.user = o.u;
+    for (const k in LONG_KEYS) if (o[k] != null) e[LONG_KEYS[k]] = o[k];
+    return e;
+  });
+}
+
+export const loadIndex = () => getJson('index.json').then(unpackIndex);
+export const loadTopIndex = () => getJson('index-top.json').then(unpackIndex);
 export const loadMeta = () => getJson('meta.json');
 
 const detailCache = new Map();
@@ -46,10 +85,13 @@ export const GAMEPASS_LABELS = {
 };
 
 export const CRACK_LABELS = {
-  cracked: { icon: '🔓', label: 'Cracked', className: 'crack-cracked' },
-  uncracked: { icon: '🔒', label: 'Not cracked', className: 'crack-uncracked' },
-  'drm-free': { icon: '🕊', label: 'DRM-free', className: 'crack-free' },
-  unreleased: { icon: '⏳', label: 'Not released', className: 'crack-unreleased' },
-  unknown: { icon: '❔', label: 'No data', className: 'crack-unknown' },
-  'n/a': { icon: '🎮', label: 'No PC version', className: 'crack-unknown' }
+  cracked: { icon: '🔓', label: 'Cracked', className: 'crack-cracked', hint: 'Confirmed: a working crack exists' },
+  uncracked: { icon: '🔒', label: 'Not cracked', className: 'crack-uncracked', hint: 'Confirmed: tracked and still uncracked' },
+  protected: { icon: '🛡', label: 'Denuvo', className: 'crack-protected', hint: 'Denuvo protection, no crack confirmed' },
+  'weak-drm': { icon: '🔑', label: 'Steam DRM only', className: 'crack-weak', hint: 'Only Steam DRM: usually cracked within days (inferred)' },
+  'drm-free': { icon: '🕊', label: 'DRM-free', className: 'crack-drm-free', hint: 'DRM-free on GOG: nothing to crack' },
+  online: { icon: '🌐', label: 'Online / F2P', className: 'crack-online', hint: 'Free-to-play or online-only: no crack needed' },
+  unreleased: { icon: '⏳', label: 'Not released', className: 'crack-unreleased', hint: 'Not out yet' },
+  unknown: { icon: '❔', label: 'No data', className: 'crack-unknown', hint: 'Not tracked by our sources yet' },
+  'n/a': { icon: '🎮', label: 'No PC version', className: 'crack-unknown', hint: 'Console-only: PC cracks do not apply' }
 };

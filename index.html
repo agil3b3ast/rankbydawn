@@ -3,14 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Game Discovery — self-updating game calendar</title>
-    <meta name="description" content="Upcoming and released video games, updated daily from IGDB, RAWG, Steam, GameStatus and Xbox Game Pass." />
+    <title>GameHub — every game, every score, updated daily</title>
+    <meta name="description" content="Every PC and console game in one place: critic and player scores from several sources, what is trending right now, release dates, crack status, deals and Game Pass. Updated every day." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>" />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=Outfit:wght@400;700&display=swap" rel="stylesheet" />
-    <meta name="theme-color" content="#252284">
+    <link rel="preconnect" href="https://images.igdb.com" crossorigin />
+    <link rel="preconnect" href="https://shared.akamai.steamstatic.com" crossorigin />
+    <meta name="theme-color" content="#1a1440">
+    <style>
+      html,body{margin:0;min-height:100vh;background:#160d30;color:#e8e6f5;
+        font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+      #boot{display:flex;align-items:center;justify-content:center;min-height:60vh;opacity:.7;font-size:1.1rem}
+    </style>
   </head>
-  <body style="font-family: 'DM Sans', 'Outfit', Arial, sans-serif; background: linear-gradient(120deg, #140326 0%, #232946 80%, #3ee2fa 100%); min-height: 100vh;">
-    <div id="root"></div>
+  <body>
+    <div id="root"><div id="boot">Loading GameHub…</div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

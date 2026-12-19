@@ -1,7 +1,8 @@
 import React from 'react';
 import { SOURCE_LABELS } from './data';
+import { fmtDateTime } from './format';
 
-const fmt = (iso) => (iso ? new Date(iso).toLocaleString() : 'never');
+const fmt = (iso) => (iso ? fmtDateTime(iso) : 'never');
 
 export default function Footer({ meta }) {
   const sources = meta?.sources || {};

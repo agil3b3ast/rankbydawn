@@ -9,75 +9,36 @@
 //  rankScore   Bayesian score used for rankings (few votes → pulled towards the mean)
 //  popularity  percentile of engagement (reviews, followers, library adds)
 //  hypeIndex   percentile of anticipation among unreleased games
-//  trend       percentile of 7-day engagement growth (needs ≥ 7 days of history)
+//  hot         "hot right now" 0-100, from day one: IGDB popularity ranks (page visits,
+//              players, Steam 24h peak, Twitch hours watched, top sellers), Steam's
+//              most-played chart movement and, once there is history, daily growth
+//  trend       momentum 0-100: the same attention weighted by how new the game is,
+//              plus climbing Steam's chart and day-over-day growth (works from day one;
+//              a classic only "trends" when it actually grows)
 //  controversy critic − user (positive: critics liked it more than players)
 //  completion  % of RAWG players who finished it; dropRate % who abandoned it
-//  value       score per price (percentile among paid games); deal = discount × quality
+//  deal        discount × quality (only while on sale)
 //
-// Calibration: every source has its own scale (Steam "% positive" runs far higher
-// than Metacritic; IGDB critics cluster around 75). Before blending, each source
-// score is turned into its percentile within that source and mapped onto the
-// Metacritic distribution (quantile mapping), so "top 3% on Steam" weighs the
-// same as "top 3% on Metacritic". The raw scores stay visible in `breakdown`.
+// Every number can be checked against its source: critics are a review-count
+// weighted average of Metacritic, OpenCritic and IGDB critics (needs ≥ 5 reviews);
+// players are a vote-weighted average of the SteamDB rating, Metacritic users,
+// IGDB, RAWG and GameStatus users. Rankings additionally require a notable game
+// (≥ 300 player ratings or ≥ 8 critic reviews) and use a Bayesian score.
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const PRIOR = 68; // catalog-wide mean score that sparse ratings are shrunk towards
 const DAY = 86400000;
-const MIN_SAMPLES = 200; // below this a source is used as-is (no calibration)
 const ONE_SIDED = 0.85; // confidence factor when only critics or only players rated it
 
-// [signal key, count key or null, minimum count for the sample]
-const CALIBRATED = [
-  ['opencriticRecommend', null, 0],
-  ['igdbCritic', 'igdbCriticCount', 2],
-  ['steamPercent', 'steamCount', 50],
-  ['igdbUser', 'igdbUserCount', 10],
-  ['rawgScore', 'rawgCount', 20],
-  ['gsUser', null, 0]
-];
+/**
+ * SteamDB rating: % positive pulled towards 50% the fewer reviews there are
+ * (https://steamdb.info/blog/steamdb-rating/). 98% of 50 reviews ≈ 85,
+ * 98% of 400k reviews ≈ 96.
+ */
+export const steamDbRating = (percent, total) =>
+  percent == null || !total ? null : 100 * (percent / 100 - (percent / 100 - 0.5) * 2 ** -Math.log10(total + 1));
 
-const sortedOf = (vals) => Float64Array.from(vals).sort();
-/** Mid-rank empirical CDF of v in a sorted sample. */
-function cdf(sorted, v) {
-  let lo = 0, hi = sorted.length;
-  while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] < v) lo = m + 1; else hi = m; }
-  let eq = lo;
-  while (eq < sorted.length && sorted[eq] === v) eq++;
-  return (lo + (eq - lo) / 2) / sorted.length;
-}
-function quantile(sorted, p) {
-  const x = clamp(p, 0, 1) * (sorted.length - 1);
-  const i = Math.floor(x);
-  return i + 1 < sorted.length ? sorted[i] + (sorted[i + 1] - sorted[i]) * (x - i) : sorted[i];
-}
-
-// Metacritic-like reference (approximate published distribution of Metascores:
-// left-skewed, median ~73, 99th percentile ~92) used until the store holds
-// enough real Metascores to be its own reference.
-const REF_KNOTS = [[0, 20], [0.01, 35], [0.05, 50], [0.1, 56], [0.25, 65], [0.5, 73], [0.75, 80], [0.9, 85], [0.95, 88], [0.99, 92], [0.999, 96], [1, 98]];
-const REF_FALLBACK = Array.from({ length: 1001 }, (_, i) => {
-  const p = i / 1000;
-  const k = REF_KNOTS.findIndex(([q]) => q >= p);
-  if (k <= 0) return REF_KNOTS[0][1];
-  const [p0, v0] = REF_KNOTS[k - 1], [p1, v1] = REF_KNOTS[k];
-  return v0 + ((v1 - v0) * (p - p0)) / (p1 - p0);
-});
-
-/** Builds value → Metacritic-scale mappers for every source with enough data. */
-export function buildCalibration(games) {
-  const ref = games.map((g) => g.signals.metacritic).filter((v) => v != null);
-  const map = {};
-  const refSorted = sortedOf(ref.length >= MIN_SAMPLES ? ref : REF_FALLBACK);
-  for (const [key, countKey, min] of CALIBRATED) {
-    const vals = games
-      .filter((g) => g.signals[key] != null && (!countKey || g.signals[countKey] >= min))
-      .map((g) => g.signals[key]);
-    if (vals.length < MIN_SAMPLES) continue;
-    const src = sortedOf(vals);
-    map[key] = (v) => quantile(refSorted, cdf(src, v));
-  }
-  return map;
-}
+const MIN_CRITIC_REVIEWS = 5; // fewer critic reviews than this is not a critic consensus
 
 function wavg(parts) {
   let s = 0, w = 0;
@@ -92,11 +53,12 @@ function wavg(parts) {
 const round = (x) => (x == null ? null : Math.round(x));
 
 /** Assigns 0-100 percentiles of `key(g)` to `set(g, pct)` over `list`. */
-function percentiles(list, key, set) {
+function percentiles(list, key, set, decimals = 0) {
   const vals = list.map((g) => [g, key(g)]).filter(([, v]) => v != null && Number.isFinite(v));
   vals.sort((a, b) => a[1] - b[1]);
   const n = vals.length;
-  vals.forEach(([g], i) => set(g, n > 1 ? Math.round((100 * i) / (n - 1)) : 100));
+  const f = 10 ** decimals;
+  vals.forEach(([g], i) => set(g, n > 1 ? Math.round((100 * f * i) / (n - 1)) / f : 100));
 }
 
 function engagementOf(s) {
@@ -123,51 +85,82 @@ function updateHistory(store, games, now) {
   return day;
 }
 
+// Points for being ranked `rank` in a list of ~`size` games: 1 for #1, ~0 at the bottom.
+const rankPoints = (rank, size = 5000) => (rank ? Math.max(0, 1 - Math.log10(rank) / Math.log10(size + 1)) : 0);
+const HOT_WEIGHTS = { visits: 1, playing: 1.5, peak24h: 2, twitch: 2, topSeller: 1.5, want: 0.5 };
+const HYPE_WEIGHTS = { wishlist: 2, want: 1.5, visits: 1, twitch: 1 };
+
 function trendOf(history, day) {
   if (!history || history.length < 2) return null;
   const now = history[history.length - 1];
-  const past = [...history].reverse().find((r) => day - r[0] >= 7) || null;
+  // the oldest row within the last 7 days (works from the 2nd daily run)
+  const past = history.find((r) => day - r[0] <= 7 && r[0] < now[0]) || history[history.length - 2];
   if (!past) return null;
   const e = (r) => r[1] + r[5] * 15 + r[2] + r[3] * 40 + r[4] * 5;
   const delta = e(now) - e(past);
-  return { delta, growth: delta / (e(past) + 50), days: now[0] - past[0] };
+  const days = Math.max(1, now[0] - past[0]);
+  return { delta: Math.round((delta * 7) / days), growth: delta / days / (e(past) + 50), days }; // per-week rate
 }
 
 export function computeMetrics(games, store, now = Date.now()) {
   const today = new Date(now).toISOString().slice(0, 10);
   const day = updateHistory(store, games, now);
-  const calibration = buildCalibration(games);
-  const cal = (key, v) => (v == null || !calibration[key] ? v : calibration[key](v));
 
   for (const g of games) {
     const s = g.signals;
-    const critic = wavg([
-      [s.metacritic, 3],
-      [cal('opencriticRecommend', s.opencriticRecommend), 1.5],
-      [cal('igdbCritic', s.igdbCritic), clamp(s.igdbCriticCount / 4, 0.5, 2.5)]
-    ]);
-    const criticSources = [s.metacritic, s.opencriticRecommend, s.igdbCritic].filter((v) => v != null).length;
+    // Metacritic without a review count (via Steam/RAWG) only exists with ≥ 4 reviews
+    const mcCount = s.metacritic != null ? s.metacriticCount || 20 : 0;
+    const ocCount = s.opencritic != null ? s.opencriticReviews || 10 : 0;
+    const igCount = s.igdbCritic != null ? s.igdbCriticCount : 0;
+    const criticReviews = Math.max(mcCount, ocCount, igCount); // the same critics are counted by every aggregator
+    const critic = criticReviews >= MIN_CRITIC_REVIEWS
+      ? wavg([
+          [s.metacritic, mcCount],
+          [s.opencritic, ocCount],
+          [s.opencritic == null ? s.opencriticRecommend : null, 5],
+          [s.igdbCritic, igCount * 0.5]
+        ])
+      : null;
+    const criticSources = critic == null ? 0 : [s.metacritic, s.opencritic ?? s.opencriticRecommend, igCount >= 3 ? s.igdbCritic : null].filter((v) => v != null).length;
+    const steamRating = steamDbRating(s.steamPercent, s.steamCount);
     const user = wavg([
-      [cal('steamPercent', s.steamPercent), Math.min(s.steamCount, 5000)],
-      [cal('igdbUser', s.igdbUser), Math.min(s.igdbUserCount, 2000)],
-      [cal('rawgScore', s.rawgScore), Math.min(s.rawgCount, 2000)],
-      [cal('gsUser', s.gsUser), s.gsUser != null ? 40 : 0]
+      [steamRating, Math.min(s.steamCount, 5000)],
+      [s.mcUser, Math.min(s.mcUserCount, 3000)],
+      [s.igdbUser, Math.min(s.igdbUserCount, 2000)],
+      [s.rawgScore, Math.min(s.rawgCount, 2000)],
+      [s.gsUser, s.gsUser != null ? 20 : 0]
     ]);
-    const votes = s.steamCount + s.igdbUserCount + s.rawgCount;
+    const votes = s.steamCount + s.igdbUserCount + s.rawgCount + s.mcUserCount;
     const hub = critic != null && user != null ? 0.5 * critic + 0.5 * user : critic ?? user;
-    const evidence = votes + criticSources * 250 + s.igdbCriticCount * 20;
+    const evidence = votes + Math.min(criticReviews, 100) * 12;
     const confidence = hub == null ? 0 : (1 - Math.exp(-evidence / 700)) * (critic != null && user != null ? 1 : ONE_SIDED);
+    const notable = votes >= 300 || criticReviews >= 8;
     const rankScore = hub == null ? null : confidence * hub + (1 - confidence) * PRIOR;
 
     const st = s.rawgStatus;
     const players = st ? (st.owned || 0) + (st.beaten || 0) + (st.dropped || 0) + (st.playing || 0) : 0;
     const t = trendOf(store.history?.[g.id], day);
+    const pop = s.pop || {};
+    let hotRaw = 0, hypeRaw = 0;
+    for (const [k, w] of Object.entries(HOT_WEIGHTS)) hotRaw += w * rankPoints(pop[k]);
+    for (const [k, w] of Object.entries(HYPE_WEIGHTS)) hypeRaw += w * rankPoints(pop[k]);
+    const chart = s.steamChart;
+    if (chart) hotRaw += 2 * rankPoints(chart.rank, 100);
+    // momentum: newness × attention + chart climb + measured growth
+    const age = g.releaseDate ? (now - Date.parse(g.releaseDate)) / DAY : null;
+    const recency = age == null ? 0.3 : age < -60 ? 0.3 : age < 0 ? 0.8 : age < 30 ? 1 : age < 90 ? 0.75 : age < 365 ? 0.45 : 0.2;
+    let trendRaw = hotRaw * recency;
+    // chart climb, relative (50→40 means more than 90→80) and worth less for old games
+    if (chart) trendRaw += (chart.lastWeek ? clamp((2 * (chart.lastWeek - chart.rank)) / chart.lastWeek, -0.5, 1) : 1) * (0.5 + recency / 2);
+    if (t && t.delta > 0) trendRaw += clamp(t.growth * 40, 0, 2) + clamp(Math.log10(1 + t.delta) / 5, 0, 1);
 
     g.metrics = {
       hub: round(hub),
       critic: round(critic),
       user: round(user),
       votes,
+      criticReviews: critic != null ? criticReviews : 0,
+      notable,
       confidence: Math.round(confidence * 100),
       rankScore: rankScore == null ? null : Math.round(rankScore * 10) / 10,
       engagement: engagementOf(s),
@@ -175,14 +168,21 @@ export function computeMetrics(games, store, now = Date.now()) {
       completion: players >= 30 ? Math.round((100 * (st.beaten || 0)) / players) : null,
       dropRate: players >= 30 ? Math.round((100 * (st.dropped || 0)) / players) : null,
       playingNow: st?.playing || 0,
+      hotRaw: hotRaw || null,
+      trendRaw: trendRaw > 0 ? trendRaw : null,
+      hypeRaw: (hypeRaw + Math.log10(1 + s.hypes * 10 + s.rawgAdded + s.gsFollowers * 3) / 2) || null,
+      chart: chart ? { rank: chart.rank, lastWeek: chart.lastWeek, peak: chart.peak } : null,
+      playersPeak: chart?.peak || null,
       trendDelta: t ? t.delta : null,
       trendGrowth: t ? Math.round(t.growth * 1000) / 10 : null,
       deal: s.discount && hub != null ? Math.round((s.discount * Math.round(hub)) / 100) : null,
       breakdown: [
-        { key: 'metacritic', label: 'Metacritic (critics)', score: s.metacritic, kind: 'critic' },
-        { key: 'opencritic', label: 'OpenCritic (% recommended)', score: s.opencriticRecommend, kind: 'critic' },
+        { key: 'metacritic', label: 'Metacritic Metascore', score: s.metacritic, count: s.metacriticCount, kind: 'critic' },
+        { key: 'mcUser', label: 'Metacritic users', score: s.mcUser, count: s.mcUserCount, kind: 'user' },
+        { key: 'opencritic', label: s.opencriticTier ? `OpenCritic (${s.opencriticTier})` : 'OpenCritic', score: s.opencritic, count: s.opencriticReviews, kind: 'critic' },
+        { key: 'opencriticRecommend', label: 'OpenCritic: critics recommend', score: s.opencriticRecommend, kind: 'critic', unit: '%' },
         { key: 'igdbCritic', label: 'IGDB critics', score: round(s.igdbCritic), count: s.igdbCriticCount, kind: 'critic' },
-        { key: 'steam', label: s.steamLabel ? `Steam (${s.steamLabel})` : 'Steam players', score: s.steamPercent, count: s.steamCount, kind: 'user' },
+        { key: 'steam', label: s.steamLabel ? `Steam: ${s.steamLabel}` : 'Steam players', score: s.steamPercent, count: s.steamCount, kind: 'user', unit: '%', adjusted: round(steamRating) },
         { key: 'igdbUser', label: 'IGDB players', score: round(s.igdbUser), count: s.igdbUserCount, kind: 'user' },
         { key: 'rawg', label: 'RAWG players', score: s.rawgScore, count: s.rawgCount, kind: 'user' },
         { key: 'gsUser', label: 'GameStatus users', score: s.gsUser, kind: 'user' }
@@ -194,29 +194,13 @@ export function computeMetrics(games, store, now = Date.now()) {
   const upcoming = games.filter((g) => !g.releaseDate || g.releaseDate > today);
 
   percentiles(games, (g) => (g.metrics.engagement ? Math.log1p(g.metrics.engagement) : null), (g, p) => (g.metrics.popularity = p));
-  percentiles(
-    upcoming,
-    (g) => {
-      const s = g.signals;
-      const v = s.hypes * 10 + s.rawgAdded + s.gsFollowers * 3;
-      return v ? Math.log1p(v) : null;
-    },
-    (g, p) => (g.metrics.hypeIndex = p)
-  );
-  percentiles(
-    games.filter((g) => g.metrics.trendDelta > 0),
-    (g) => Math.log1p(g.metrics.trendDelta) + g.metrics.trendGrowth / 20,
-    (g, p) => (g.metrics.trend = p)
-  );
-  percentiles(
-    released.filter((g) => g.signals.priceUsd > 0 && g.metrics.hub != null && g.metrics.confidence >= 40),
-    (g) => g.metrics.rankScore / Math.log2(g.signals.priceUsd + 2),
-    (g, p) => (g.metrics.value = p)
-  );
+  percentiles(upcoming, (g) => g.metrics.hypeRaw, (g, p) => (g.metrics.hypeIndex = p), 1);
+  percentiles(games, (g) => g.metrics.hotRaw, (g, p) => (g.metrics.hot = p), 1);
+  percentiles(games, (g) => g.metrics.trendRaw, (g, p) => (g.metrics.trend = p), 1);
 
   // Ranks among released games with enough evidence
   const rankable = released
-    .filter((g) => g.metrics.rankScore != null && g.metrics.confidence >= 35)
+    .filter((g) => g.metrics.rankScore != null && g.metrics.notable && g.metrics.confidence >= 50)
     .sort((a, b) => b.metrics.rankScore - a.metrics.rankScore || b.metrics.votes - a.metrics.votes);
   const byYear = new Map();
   const byGenre = new Map();
@@ -235,5 +219,6 @@ export function computeMetrics(games, store, now = Date.now()) {
     if (g.metrics.rank.genreName) g.metrics.rank.genreTotal = byGenre.get(g.metrics.rank.genreName);
   });
 
-  return { ranked: rankable.length, calibrated: Object.keys(calibration), withTrend: games.filter((g) => g.metrics.trend != null).length };
+  for (const g of games) { delete g.metrics.hotRaw; delete g.metrics.hypeRaw; delete g.metrics.trendRaw; }
+  return { ranked: rankable.length, withTrend: games.filter((g) => g.metrics.trend != null).length };
 }
