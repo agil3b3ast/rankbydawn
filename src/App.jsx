@@ -1,20 +1,22 @@
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useEffect, useState, useMemo, useCallback, useDeferredValue } from 'react';
 import Navbar from './Navbar';
 import HeroSection from './HeroSection';
 import GamesGrid from './GamesGrid';
 import GameModal from './GameModal';
 import AnimatedBg from './AnimatedBg';
 import FeaturedPage from './FeaturedPage';
+import RankingsPage from './RankingsPage';
 import FilterSortBar from './FilterSortBar';
 import Footer from './Footer';
 import { filterGames, sortGames } from './filters';
 import { loadIndex, loadMeta, todayIso } from './data';
+import { useInfinite } from './useInfinite';
 
 const PAGE_SIZE = 24;
-const TABS = ['featured', 'upcoming', 'released'];
+export const TABS = ['featured', 'upcoming', 'released', 'rankings'];
 const DEFAULT_SORT = { upcoming: 'releaseDate', released: 'releaseDate' };
 
-// URL hash routing: #/upcoming, #/released, #/game/<id> (shareable links, works on static hosting)
+// URL hash routing: #/upcoming, #/released, #/rankings, #/game/<id> (shareable, works on static hosting)
 function parseHash() {
   const [, a, b] = window.location.hash.split('/');
   if (a === 'game' && b) return { tab: null, gameId: decodeURIComponent(b) };
@@ -31,8 +33,8 @@ function App() {
   const [modalId, setModalId] = useState(initial.gameId);
   const [filters, setFilters] = useState({});
   const [sort, setSort] = useState('releaseDate');
-  const [showCount, setShowCount] = useState(PAGE_SIZE);
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearch = useDeferredValue(searchQuery);
 
   useEffect(() => {
     Promise.all([loadIndex(), loadMeta().catch(() => null)])
@@ -82,34 +84,27 @@ function App() {
   }, [games]);
   const allGenres = useMemo(() => [...new Set(games.flatMap((g) => g.genres))].sort(), [games]);
   const allDataSources = useMemo(() => [...new Set(games.flatMap((g) => g.sources))].sort(), [games]);
+  const byId = useMemo(() => new Map(games.map((g) => [g.id, g])), [games]);
 
-  const filteredGames = useMemo(() => {
-    if (activeTab === 'featured') return [];
-    const today = todayIso();
-    let result =
-      activeTab === 'upcoming'
-        ? games.filter((g) => !g.releaseDate || g.releaseDate > today)
-        : games.filter((g) => g.releaseDate && g.releaseDate <= today);
-    result = filterGames(result, filters, searchQuery);
-    return sortGames(result, sort, activeTab === 'released' ? 'desc' : 'asc');
-  }, [games, activeTab, filters, sort, searchQuery]);
+  const today = todayIso();
+  const tabGames = useMemo(() => {
+    if (activeTab === 'upcoming') return games.filter((g) => !g.releaseDate || g.releaseDate > today);
+    if (activeTab === 'released') return games.filter((g) => g.releaseDate && g.releaseDate <= today);
+    return [];
+  }, [games, activeTab, today]);
+  const years = useMemo(
+    () => (activeTab === 'released' ? [...new Set(tabGames.map((g) => g.releaseDate.slice(0, 4)))].sort().reverse() : null),
+    [tabGames, activeTab]
+  );
 
-  const visibleGames = useMemo(() => filteredGames.slice(0, showCount), [filteredGames, showCount]);
+  const filteredGames = useMemo(
+    () => sortGames(filterGames(tabGames, filters, deferredSearch), sort, activeTab === 'released' ? 'desc' : 'asc'),
+    [tabGames, filters, sort, deferredSearch, activeTab]
+  );
+  const [shown, sentinel] = useInfinite(filteredGames.length, PAGE_SIZE, `${activeTab}|${JSON.stringify(filters)}|${sort}|${deferredSearch}`);
+  const visibleGames = useMemo(() => filteredGames.slice(0, shown), [filteredGames, shown]);
 
-  useEffect(() => {
-    if (activeTab === 'featured') return;
-    function onScroll() {
-      if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 800) {
-        setShowCount((c) => Math.min(c + PAGE_SIZE, filteredGames.length));
-      }
-    }
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, [activeTab, filteredGames.length]);
-
-  useEffect(() => setShowCount(PAGE_SIZE), [activeTab, filters, sort, searchQuery]);
-
-  // Global search from the featured page jumps to "released" (most results live there)
+  // Search from the hero jumps to "released" sorted by popularity (most results live there)
   const onFeaturedSearch = (q) => {
     setActiveTab('released');
     setSort('popularity');
@@ -117,25 +112,30 @@ function App() {
   };
 
   const groupByMonth = activeTab === 'upcoming' && sort === 'releaseDate';
+  const ready = !loading && !error;
 
   return (
     <>
       <AnimatedBg />
       <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
-      {loading && <div className="status-message">Loading games…</div>}
-      {error && <div className="status-message is-error">Could not load the catalog ({error}).</div>}
-      {!loading && !error && activeTab === 'featured' && (
-        <>
-          <HeroSection meta={meta} totalGames={games.length} onSearch={onFeaturedSearch} />
-          <FeaturedPage games={games} onGameClick={openGame} />
-        </>
-      )}
-      {!loading && !error && activeTab !== 'featured' && (
-        <>
-          <div className="container" style={{ marginTop: 28 }}>
+      <main className="site-main">
+        {loading && <div className="status-message"><span className="spinner" /> Loading {meta?.totalGames?.toLocaleString() || ''} games…</div>}
+        {error && <div className="status-message is-error">Could not load the catalog ({error}).</div>}
+        {ready && activeTab === 'featured' && (
+          <>
+            <HeroSection meta={meta} totalGames={games.length} onSearch={onFeaturedSearch} />
+            <FeaturedPage games={games} onGameClick={openGame} />
+          </>
+        )}
+        {ready && activeTab === 'rankings' && (
+          <RankingsPage games={games} platforms={allPlatforms} genres={allGenres} dataSources={allDataSources} onGameClick={openGame} />
+        )}
+        {ready && (activeTab === 'upcoming' || activeTab === 'released') && (
+          <div className="container page-container">
             <FilterSortBar
               platforms={allPlatforms}
               genres={allGenres}
+              years={years}
               dataSources={allDataSources}
               filters={filters}
               onFilter={setFilters}
@@ -145,18 +145,14 @@ function App() {
               onSearch={setSearchQuery}
               resultCount={filteredGames.length}
             />
+            <GamesGrid games={visibleGames} onGameClick={openGame} groupByMonth={groupByMonth} />
+            {shown < filteredGames.length && <div ref={sentinel} className="status-message small">Loading more games…</div>}
+            {filteredGames.length === 0 && <div className="status-message small is-warning">No games found for your filter.</div>}
           </div>
-          <section>
-            <div className="container">
-              <GamesGrid games={visibleGames} onGameClick={openGame} groupByMonth={groupByMonth} />
-              {visibleGames.length < filteredGames.length && <div className="status-message small">Scroll for more games…</div>}
-              {visibleGames.length === 0 && <div className="status-message small is-warning">No games found for your filter.</div>}
-            </div>
-          </section>
-        </>
-      )}
+        )}
+      </main>
       <Footer meta={meta} />
-      <GameModal gameId={modalId} indexEntry={games.find((g) => g.id === modalId)} open={!!modalId} onClose={closeGame} />
+      <GameModal gameId={modalId} indexEntry={byId.get(modalId)} open={!!modalId} onClose={closeGame} />
     </>
   );
 }

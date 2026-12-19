@@ -1,5 +1,7 @@
 // Merges the per-source raw records into one unified record per game.
-// Matching order: Steam app id → Microsoft Store id → normalised title + year.
+// Matching order: Steam app id → Microsoft Store id → GameStatus lookup →
+// normalised title + year. Cross-source metrics are added later by metrics.js
+// from the `signals` block collected here.
 
 import { normTitle, slugify, unixToIso, yearOf, uniq, truncate } from './lib/util.js';
 import { igdbImage } from './sources/igdb.js';
@@ -33,6 +35,14 @@ const sortPlatforms = (list) =>
 const rawgCrop = (url, w = 600, h = 400) =>
   url ? url.replace('/media/games/', `/media/crop/${w}/${h}/games/`).replace('/media/screenshots/', `/media/crop/${w}/${h}/screenshots/`) : '';
 
+const isHttp = (u) => /^https?:\/\//i.test(u || '');
+const safe = (list) => list.filter((l) => isHttp(l.url));
+const priceNumber = (p) => {
+  const n = Number(String(p || '').replace(/[^0-9.]/g, ''));
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export function releaseLabel(iso, precision) {
   if (!iso || precision === 'tba') return 'TBA';
@@ -41,19 +51,6 @@ export function releaseLabel(iso, precision) {
   if (precision === 'quarter') return `Q${Math.ceil(m / 3)} ${y}`;
   if (precision === 'month') return `${MONTHS[m - 1]} ${y}`;
   return `${MONTHS[m - 1]} ${d}, ${y}`;
-}
-
-/** Weighted blend of the user/total ratings of every source, 0..100. */
-function blendRating(parts) {
-  let sum = 0, weight = 0, count = 0;
-  for (const { score, count: c } of parts) {
-    if (score == null || !c) continue;
-    const w = Math.min(c, 500);
-    sum += score * w;
-    weight += w;
-    count += c;
-  }
-  return weight ? { score: Math.round(sum / weight), count } : { score: 0, count: 0 };
 }
 
 export function mergeCatalog(store, now = Date.now()) {
@@ -95,11 +92,11 @@ export function mergeCatalog(store, now = Date.now()) {
   // 2) RAWG: attach, or add notable games IGDB doesn't have
   for (const rec of Object.values(store.rawg)) {
     const match = findByTitle(rec.name, yearOf(rec.released));
-    if (match && !games.get(match).rawg) {
-      games.get(match).rawg = rec;
+    if (match) {
+      const w = games.get(match);
+      if (!w.rawg || (rec.added || 0) > (w.rawg.added || 0)) w.rawg = rec;
       continue;
     }
-    if (match) continue;
     const released = rec.released ? Date.parse(rec.released) : null;
     const notable = rec.added >= 50 || (released && released > now - 60 * DAY && rec.added >= 5) || (rec.tba && rec.added >= 20);
     if (!notable || !rec.backgroundImage) continue;
@@ -108,9 +105,16 @@ export function mergeCatalog(store, now = Date.now()) {
     indexTitle(rec.name, uid);
   }
 
-  // 3) GameStatus (PC calendar): by Steam id, then title
+  // 3) GameStatus: explicit lookup result → Steam id → title
+  const lookupBySlug = new Map(
+    Object.entries(store.gamestatusLookup || {}).filter(([, l]) => l.slug).map(([uid, l]) => [l.slug, uid])
+  );
   for (const rec of Object.values(store.gamestatus)) {
-    const match = (rec.steamId && bySteam.get(rec.steamId)) || findByTitle(rec.title, yearOf(rec.releaseDate));
+    const viaLookup = lookupBySlug.get(rec.slug);
+    const match =
+      (viaLookup && games.has(viaLookup) && viaLookup) ||
+      (rec.steamId && bySteam.get(rec.steamId)) ||
+      findByTitle(rec.title, yearOf(rec.releaseDate));
     if (match) {
       games.get(match).gs ||= rec;
       continue;
@@ -122,8 +126,7 @@ export function mergeCatalog(store, now = Date.now()) {
   }
 
   // 4) Game Pass badges
-  const gpLists = store.gamepass?.lists || {};
-  for (const [list, ids] of Object.entries(gpLists)) {
+  for (const [list, ids] of Object.entries(store.gamepass?.lists || {})) {
     for (const id of ids) {
       const uid = byMs.get(id) || findByTitle(store.gamepass.products[id]?.title, null);
       if (!uid) continue;
@@ -145,6 +148,28 @@ export function mergeCatalog(store, now = Date.now()) {
   return out;
 }
 
+/** Crack / DRM status from GameStatus, or the best honest inference. */
+function crackStatus({ gs, platforms, stores, releaseDate, now }) {
+  const today = new Date(now).toISOString().slice(0, 10);
+  const released = releaseDate && releaseDate <= today;
+  const drm = gs
+    ? { drm: gs.protections || null, denuvo: !!gs.denuvo, hypervisor: !!gs.hypervisor, offlineActivation: !!gs.offlineActivation }
+    : {};
+  if (gs) {
+    if (gs.crackDate) {
+      const rd = gs.releaseDate || releaseDate;
+      return { status: 'cracked', crackDate: gs.crackDate, daysToCrack: rd ? Math.max(0, daysBetween(rd, gs.crackDate)) : null, source: 'GameStatus', ...drm };
+    }
+    const rd = gs.releaseDate || releaseDate;
+    if (rd && rd <= today) return { status: 'uncracked', daysUncracked: daysBetween(rd, today), source: 'GameStatus', ...drm };
+    return { status: 'unreleased', source: 'GameStatus', ...drm };
+  }
+  if (!platforms.includes('PC')) return { status: 'n/a', note: 'No PC version' };
+  if (stores.some((s) => s.name === 'GOG')) return { status: 'drm-free', note: 'DRM-free edition on GOG: no crack needed', source: 'inferred' };
+  if (!released) return { status: 'unreleased', source: 'inferred' };
+  return { status: 'unknown', note: 'Not tracked yet' };
+}
+
 function toUnified(w, steam, quick, steamId, store, now) {
   const { igdb, rawg, gs } = w;
   const name = igdb?.name || rawg?.name || gs?.title;
@@ -155,18 +180,12 @@ function toUnified(w, steam, quick, steamId, store, now) {
   else if (gs?.releaseDate) { releaseDate = gs.releaseDate; precision = 'day'; }
 
   const reviews = quick?.reviews || steam?.reviews || null;
-  const sources = uniq([igdb && 'igdb', rawg && 'rawg', (steam || quick) && 'steam', gs && 'gamestatus', w.gamePass && 'gamepass']);
-
-  const rating = blendRating([
-    { score: igdb?.rating, count: igdb?.ratingCount },
-    { score: reviews?.percent, count: reviews?.total },
-    { score: rawg?.rating ? rawg.rating * 20 : null, count: rawg?.ratingsCount }
+  const metacritic = gs?.metascore || steam?.metacritic?.score || rawg?.metacritic || null;
+  const sources = uniq([
+    igdb && 'igdb', rawg && 'rawg', (steam || quick) && 'steam', gs && 'gamestatus', w.gamePass && 'gamepass',
+    metacritic && 'metacritic', gs?.opencriticRecommend && 'opencritic'
   ]);
-  const critic = Math.round(igdb?.critic || steam?.metacritic?.score || rawg?.metacritic || gs?.metascore || 0) || null;
   const hype = igdb?.hypes || 0;
-  const popularity = Math.round(
-    (igdb?.ratingCount || 0) + hype * 5 + (rawg?.added || 0) / 20 + (reviews?.total || 0) / 200
-  );
 
   // images
   const art = igdb?.artworks?.[0], shot = igdb?.screenshots?.[0];
@@ -182,10 +201,9 @@ function toUnified(w, steam, quick, steamId, store, now) {
     ...((steam?.screenshots?.length || igdb?.screenshots?.length) ? [] : rawg?.screenshots || [])
   ]).slice(0, 14);
 
-  const videos = [
-    ...(igdb?.videos || []).map((v) => ({ type: 'youtube', id: v.id, name: v.name })),
-    ...(steam?.movies || []).map((m) => ({ type: 'steam', name: m.name, thumb: m.thumb, url: m.mp4 || m.webm, hls: m.hls }))
-  ];
+  const videos = uniq([...(igdb?.videos || []).map((v) => v.id), gs?.youtubeId])
+    .map((id) => ({ type: 'youtube', id, name: (igdb?.videos || []).find((v) => v.id === id)?.name || '' }))
+    .concat((steam?.movies || []).map((m) => ({ type: 'steam', name: m.name, thumb: m.thumb, url: m.mp4 || m.webm, hls: m.hls })));
 
   const description = (steam?.about || rawg?.description || [igdb?.summary, igdb?.storyline].filter(Boolean).join('\n\n'))
     .replace(/[ \t\u00a0]+\n/g, '\n')
@@ -207,6 +225,7 @@ function toUnified(w, steam, quick, steamId, store, now) {
       stores.push({ name: site.label, url: site.url });
     }
   }
+  if (igdb?.gogId && !stores.some((s) => s.name === 'GOG')) stores.push({ name: 'GOG', url: `https://www.gog.com/game/${igdb.slug.replace(/-/g, '_')}` });
   if (w.msId && !stores.some((s) => s.name === 'Xbox Store')) stores.push({ name: 'Xbox Store', url: `https://www.microsoft.com/store/productId/${w.msId}` });
   const websites = [
     ...(igdb?.websites || []).filter((s) => ['Official site', 'Wikipedia', 'Discord', 'Reddit'].includes(s.label)),
@@ -216,16 +235,45 @@ function toUnified(w, steam, quick, steamId, store, now) {
     igdb: igdb?.url || null,
     rawg: rawg ? `https://rawg.io/games/${rawg.slug}` : null,
     steam: steamId ? `https://store.steampowered.com/app/${steamId}` : null,
-    metacritic: steam?.metacritic?.url || rawg?.metacriticUrl || null
+    metacritic: steam?.metacritic?.url || rawg?.metacriticUrl || null,
+    opencritic: gs?.opencriticUrl || (gs?.opencriticId ? `https://opencritic.com/game/${gs.opencriticId}/${slugify(name)}` : null),
+    gamestatus: gs ? `https://gamestatus.info/${gs.slug}/en` : null
   };
+
+  const price = quick ? (quick.isFree ? 'Free' : quick.price) : steam ? (steam.isFree ? 'Free' : steam.price?.final || null) : null;
+  const discount = quick ? quick.discount || 0 : steam?.price?.discount || 0;
 
   const firstSeen = (store.firstSeen[w.uid] ||= new Date(now).toISOString());
   const lastUpdated = new Date(
-    Math.max((igdb?.updatedAt || 0) * 1000, steam?.fetchedAt || 0, rawg?.fetchedAt || 0, gs?.fetchedAt || 0) || now
+    Math.max((igdb?.updatedAt || 0) * 1000, steam?.fetchedAt || 0, quick?.fetchedAt || 0, rawg?.fetchedAt || 0, gs?.fetchedAt || 0) || now
   ).toISOString();
 
-  // Only plain http(s) links reach the site (IGDB/RAWG data is community-edited).
-  const safe = (list) => list.filter((l) => /^https?:\/\//i.test(l.url || ''));
+  // Raw per-source signals; metrics.js turns them into scores, ranks and indices.
+  const signals = {
+    metacritic,
+    metacriticPlatforms: rawg?.metacriticPlatforms || [],
+    opencriticRecommend: gs?.opencriticRecommend || null,
+    igdbCritic: igdb?.critic ?? null,
+    igdbCriticCount: igdb?.criticCount || 0,
+    igdbUser: igdb?.user ?? null,
+    igdbUserCount: igdb?.userCount || 0,
+    igdbTotalCount: igdb?.ratingCount || 0,
+    steamPercent: reviews?.percent ?? null,
+    steamCount: reviews?.total || 0,
+    steamLabel: reviews?.label || null,
+    rawgScore: rawg?.rating ? Math.round(rawg.rating * 20) : null,
+    rawgCount: rawg?.ratingsCount || 0,
+    rawgDist: rawg?.ratingsDist || null,
+    rawgAdded: rawg?.added || 0,
+    rawgStatus: rawg?.addedByStatus || null,
+    gsUser: gs?.userScore ?? null,
+    gsFollowers: gs?.followers || 0,
+    hypes: hype,
+    playtime: rawg?.playtime || 0,
+    achievements: rawg?.achievements || 0,
+    priceUsd: price === 'Free' ? 0 : priceNumber(price),
+    discount
+  };
 
   return {
     id: w.uid,
@@ -246,34 +294,36 @@ function toUnified(w, steam, quick, steamId, store, now) {
     publishers: uniqCompanies([...(igdb?.publishers || []), ...(steam?.publishers || []), ...(rawg?.publishers || [])]),
     summary,
     description,
-    rating: { ...rating, critic, steamLabel: reviews?.label || null, steamPercent: reviews?.percent ?? null, steamCount: reviews?.total || 0 },
     hype,
-    popularity,
     images: { card, cover: igdbImage(igdb?.cover, 'cover_big') || card, background, screenshots },
     videos,
     stores: safe(stores),
     websites: safe(websites),
-    links: Object.fromEntries(Object.entries(links).map(([k, v]) => [k, v && /^https?:\/\//i.test(v) ? v : null])),
+    links: Object.fromEntries(Object.entries(links).map(([k, v]) => [k, isHttp(v) ? v : null])),
     steamId,
     msId: w.msId || null,
-    price: quick ? (quick.isFree ? 'Free' : quick.price) : steam ? (steam.isFree ? 'Free' : steam.price?.final || null) : null,
+    price,
     originalPrice: quick?.discount ? quick.originalPrice : steam?.price?.discount ? steam.price.initial : null,
-    discount: quick ? quick.discount || 0 : steam?.price?.discount || 0,
+    discount,
     gamePass: w.gamePass ? [...w.gamePass] : [],
     isAAA: !!gs?.isAAA || hype >= 150,
-    drm: gs?.denuvo ? 'Denuvo' : null,
+    crack: crackStatus({ gs, platforms, stores, releaseDate, now }),
     esrb: rawg?.esrb || null,
     playtime: rawg?.playtime || null,
+    signals,
     metadata: { firstSeen, lastUpdated, dataSources: sources }
   };
 }
 
+const CRACK_CODES = { cracked: 'cracked', uncracked: 'uncracked', 'drm-free': 'drm-free', unreleased: 'unreleased' };
+
 /**
- * Lightweight projection used by the list/grid views. It is loaded in one go
- * (~50 bytes/game gzipped), so only fields needed to render, filter and sort
- * cards live here; everything else is in data/games/<id>.json.
+ * Lightweight projection used by the list/grid views. It is loaded in one go,
+ * so only fields needed to render, filter and sort cards live here; everything
+ * else is in data/games/<id>.json.
  */
 export function toIndexEntry(g) {
+  const m = g.metrics || {};
   const e = {
     id: g.id,
     name: g.name,
@@ -281,13 +331,23 @@ export function toIndexEntry(g) {
     releaseDatePrecision: g.releaseDatePrecision,
     platforms: g.platforms,
     genres: g.genres,
-    rating: { score: g.rating.score, count: g.rating.count },
+    rating: { score: m.hub ?? 0, count: m.votes || 0 },
     hype: g.hype,
-    popularity: g.popularity,
+    popularity: m.engagement || 0,
     image: g.images.card,
     sources: g.metadata.dataSources
   };
-  if (g.rating.critic) e.rating.critic = g.rating.critic;
+  if (m.critic != null) e.rating.critic = m.critic;
+  if (m.user != null) e.rating.user = m.user;
+  if (m.rankScore != null) e.rankScore = m.rankScore;
+  if (m.confidence) e.conf = m.confidence;
+  if (m.popularity != null) e.pop = m.popularity;
+  if (m.hypeIndex != null) e.hypeIdx = m.hypeIndex;
+  if (m.trend != null) e.trend = m.trend;
+  if (m.value != null) e.value = m.value;
+  if (m.rank?.overall) e.rank = m.rank.overall;
+  if (CRACK_CODES[g.crack?.status]) e.crack = CRACK_CODES[g.crack.status];
+  if (g.crack?.denuvo) e.denuvo = true;
   if (g.price) e.price = g.price;
   if (g.discount) e.discount = g.discount;
   if (g.gamePass.length) e.gamePass = g.gamePass;

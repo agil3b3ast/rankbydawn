@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { loadGame, SOURCE_LABELS, GAMEPASS_LABELS } from './data';
 import { releaseLabel } from './format';
+import { MetricsPanel, CrackPanel } from './MetricsPanel';
+import { ScoreBadge } from './Badges';
 
 function FieldRow({ label, value }) {
   if (value == null || value === '' || (Array.isArray(value) && !value.length)) return null;
@@ -180,9 +182,13 @@ const GameModal = ({ gameId, indexEntry, open, onClose }) => {
 
               <div className="quick-facts">
                 <span className="fact">📅 {releaseLabel(g.releaseDate, g.releaseDatePrecision)}</span>
-                {g.rating?.score > 0 && <span className="fact">⭐ {g.rating.score}/100 <small>({g.rating.count.toLocaleString()} ratings)</small></span>}
-                {g.rating?.critic > 0 && <span className="fact">🎖 Critics {g.rating.critic}</span>}
-                {g.rating?.steamLabel && <span className="fact">🚂 Steam: {g.rating.steamLabel} ({g.rating.steamPercent}%)</span>}
+                {(game?.metrics?.hub || g.rating?.score) > 0 && (
+                  <span className="fact fact-score">
+                    <ScoreBadge score={game?.metrics?.hub || g.rating.score} conf={game?.metrics?.confidence ?? g.conf} size="sm" /> GameHub Score
+                  </span>
+                )}
+                {game?.metrics?.rank?.overall && <span className="fact">🏆 #{game.metrics.rank.overall.toLocaleString()} overall</span>}
+                {game?.signals?.steamLabel && <span className="fact">🚂 {game.signals.steamLabel} ({game.signals.steamPercent}%)</span>}
                 {g.price && (
                   <span className="fact">
                     💲 {g.price}
@@ -192,6 +198,8 @@ const GameModal = ({ gameId, indexEntry, open, onClose }) => {
                 {g.hype > 0 && <span className="fact">🔥 {g.hype} hyped</span>}
                 {(g.gamePass || []).map((l) => <span key={l} className="fact gp">{GAMEPASS_LABELS[l] || l}</span>)}
               </div>
+              {game && <MetricsPanel game={game} />}
+              {game && <CrackPanel crack={game.crack} />}
 
               {!game && !error && <p className="status-message small">Loading details…</p>}
               {game && (
@@ -211,8 +219,6 @@ const GameModal = ({ gameId, indexEntry, open, onClose }) => {
                     <FieldRow label="Themes" value={game.themes} />
                     <FieldRow label="Tags" value={game.tags} />
                     <FieldRow label="ESRB" value={game.esrb} />
-                    <FieldRow label="DRM" value={game.drm} />
-                    <FieldRow label="Average playtime" value={game.playtime ? `${game.playtime} h` : null} />
                     {game.description && (
                       <div className="description">
                         <strong>About</strong>

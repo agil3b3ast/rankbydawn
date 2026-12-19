@@ -11,11 +11,9 @@ const monthKey = (g) => {
 
 function Cards({ games, onGameClick }) {
   return (
-    <div className="columns is-multiline">
+    <div className="games-grid">
       {games.map((game) => (
-        <div key={game.id} className="column is-6-tablet is-4-desktop is-3-widescreen game-card-col">
-          <GameCard game={game} onClick={() => onGameClick(game)} />
-        </div>
+        <GameCard key={game.id} game={game} onClick={() => onGameClick(game)} />
       ))}
     </div>
   );
@@ -30,10 +28,10 @@ const GamesGrid = ({ games, onGameClick, groupByMonth = false }) => {
     groups[groups.length - 1].games.push(g);
   }
   return groups.map((grp) => (
-    <div key={grp.key}>
+    <section key={grp.key}>
       <h3 className="month-header">{grp.key}</h3>
       <Cards games={grp.games} onGameClick={onGameClick} />
-    </div>
+    </section>
   ));
 };
 

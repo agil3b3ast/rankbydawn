@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { normTitle } from '../lib/util.js';
 import { mergeCatalog, releaseLabel, toIndexEntry } from '../merge.js';
 import { emptyStore } from '../lib/store.js';
+import { computeMetrics } from '../metrics.js';
 
 test('normTitle folds punctuation, accents, roman numerals and editions', () => {
   assert.equal(normTitle('The Witcher III: Wild Hunt™'), normTitle('witcher 3 wild hunt'));
@@ -41,7 +42,8 @@ test('mergeCatalog unifies a game across all sources', () => {
   assert.deepEqual(fable.metadata.dataSources.sort(), ['gamepass', 'gamestatus', 'igdb', 'rawg', 'steam']);
   assert.equal(fable.price, '$69.99');
   assert.equal(fable.isAAA, true);
-  assert.equal(fable.drm, 'Denuvo');
+  assert.equal(fable.crack.status, 'unreleased');
+  assert.equal(fable.crack.denuvo, true);
   assert.deepEqual(fable.gamePass, ['console']);
   assert.ok(fable.genres.includes('RPG') && fable.genres.includes('Action'));
   assert.equal(fable.description, 'Long text');
@@ -53,11 +55,60 @@ test('unmatched notable RAWG / GameStatus games are kept as their own entries', 
   assert.deepEqual(ids, ['gs-new-pc', 'igdb-1', 'rawg-11']);
 });
 
-test('index entries stay small and never carry crack/torrent data', () => {
-  const [g] = mergeCatalog(fixture(), Date.parse('2026-12-19'));
-  const e = toIndexEntry(g);
-  assert.ok(JSON.stringify(e).length < 600);
-  assert.ok(!/crack|torrent/i.test(JSON.stringify(g)));
+test('index entries stay small and never carry torrent links or scene groups', () => {
+  const s = fixture();
+  s.gamestatus['fable'].torrentLink = 'magnet:?xt=bad';
+  const games = mergeCatalog(s, Date.parse('2026-12-19'));
+  computeMetrics(games, s, Date.parse('2026-12-19'));
+  const e = toIndexEntry(games[0]);
+  assert.ok(JSON.stringify(e).length < 700);
+  assert.ok(!/magnet:|torrent_link|hacked_groups/i.test(JSON.stringify(games)));
+});
+
+test('crack status: cracked, uncracked, DRM-free, not applicable', () => {
+  const s = fixture();
+  s.gamestatus['new-pc'] = { slug: 'new-pc', title: 'New PC Game', releaseDate: '2026-11-01', crackDate: '2026-11-11', steamId: 42 };
+  s.gamestatus['hard'] = { slug: 'hard', title: 'Hard DRM', releaseDate: '2026-10-01', steamId: 43, denuvo: true };
+  s.igdb[2] = { ...s.igdb[1], id: 2, name: 'Console Only', steamId: null, msIds: [], platforms: ['PS5'], first: 1700000000 };
+  s.igdb[3] = { ...s.igdb[1], id: 3, name: 'Old GOG Game', steamId: null, msIds: [], platforms: ['PC'], first: 1500000000, gogId: '123' };
+  const by = Object.fromEntries(mergeCatalog(s, Date.parse('2026-12-19')).map((g) => [g.name, g.crack]));
+  assert.equal(by['New PC Game'].status, 'cracked');
+  assert.equal(by['New PC Game'].daysToCrack, 10);
+  assert.equal(by['Hard DRM'].status, 'uncracked');
+  assert.equal(by['Hard DRM'].daysUncracked, 79);
+  assert.equal(by['Console Only'].status, 'n/a');
+  assert.equal(by['Old GOG Game'].status, 'drm-free');
+});
+
+test('metrics blend critics and players, shrink sparse ratings and rank', () => {
+  const s = fixture();
+  s.igdb[4] = { ...s.igdb[1], id: 4, name: 'Masterpiece', steamId: 77, msIds: [], first: 1600000000, critic: 94, criticCount: 40, user: 90, userCount: 3000, ratingCount: 3040, hypes: 0 };
+  s.igdb[5] = { ...s.igdb[1], id: 5, name: 'Tiny Gem', steamId: 78, msIds: [], first: 1600000000, user: 100, userCount: 3, ratingCount: 3, hypes: 0 };
+  s.steam[77] = { id: 77, quick: { ok: true, reviews: { percent: 95, total: 100000 }, price: '$29.99', discount: 50 } };
+  s.gamestatus['masterpiece'] = { slug: 'masterpiece', title: 'Masterpiece', steamId: 77, metascore: 96, opencriticRecommend: 98, releaseDate: '2020-09-13', crackDate: '2020-09-14' };
+  const games = mergeCatalog(s, Date.parse('2026-12-19'));
+  computeMetrics(games, s, Date.parse('2026-12-19'));
+  const m = Object.fromEntries(games.map((g) => [g.name, g.metrics]));
+  assert.ok(m.Masterpiece.critic >= 94 && m.Masterpiece.user >= 90);
+  assert.ok(m.Masterpiece.confidence > 90);
+  assert.equal(m.Masterpiece.rank.overall, 1);
+  assert.ok(m['Tiny Gem'].hub === 100 && m['Tiny Gem'].rankScore < m.Masterpiece.rankScore, 'few votes do not top the chart');
+  assert.equal(m.Masterpiece.deal, Math.round((50 * m.Masterpiece.hub) / 100));
+  assert.ok(m.Masterpiece.breakdown.some((b) => b.key === 'metacritic' && b.score === 96));
+});
+
+test('trend appears after a week of history', () => {
+  const s = fixture();
+  const t0 = Date.parse('2026-12-01');
+  let games = mergeCatalog(s, t0);
+  computeMetrics(games, s, t0);
+  assert.equal(games[0].metrics.trend, undefined);
+  s.igdb[1].hypes = 600; // more anticipation a week later
+  games = mergeCatalog(s, t0 + 8 * 86400000);
+  computeMetrics(games, s, t0 + 8 * 86400000);
+  const fable = games.find((g) => g.id === 'igdb-1');
+  assert.ok(fable.metrics.trendDelta > 0);
+  assert.ok(fable.metrics.trend != null);
 });
 
 test('company names are de-duplicated across sources', () => {

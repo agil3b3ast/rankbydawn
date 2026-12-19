@@ -3,7 +3,8 @@ import React from 'react';
 const TABS = [
   ['featured', 'Featured'],
   ['upcoming', 'Upcoming'],
-  ['released', 'Released']
+  ['released', 'Released'],
+  ['rankings', 'Rankings']
 ];
 
 // Always-visible tab bar (Bulma's navbar-menu is hidden on mobile without a burger).

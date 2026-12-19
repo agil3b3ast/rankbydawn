@@ -1,69 +1,94 @@
 import React, { useRef, useEffect } from 'react';
 
-/** Neon / Cyberpunk Bg Animation Canvas: Floating Particles & Lines */
+/**
+ * Neon floating particles. Cheap by design: each glow is pre-rendered once to
+ * a sprite (no per-frame shadowBlur), ~30 fps, fewer dots on small screens,
+ * paused when the tab is hidden, static for prefers-reduced-motion.
+ */
 export default function AnimatedBg() {
   const canvasRef = useRef(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
-    let dpr = window.devicePixelRatio || 1;
-    let width = window.innerWidth, height = window.innerHeight, running = true;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const palette = ['#18ede5', '#ff40fd', '#ffd803', '#0fd0f9', '#be13fa'];
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    let width = 0, height = 0, raf = 0, last = 0, dots = [];
 
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    ctx.scale(dpr, dpr);
+    const sprites = palette.map((color) => {
+      const s = document.createElement('canvas');
+      s.width = s.height = 48;
+      const c = s.getContext('2d');
+      const g = c.createRadialGradient(24, 24, 0, 24, 24, 24);
+      g.addColorStop(0, color);
+      g.addColorStop(0.18, color);
+      g.addColorStop(0.45, color + '55');
+      g.addColorStop(1, color + '00');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 48, 48);
+      return s;
+    });
 
-    const palette = [
-      '#18ede5','#ff40fd','#ffd803','#0fd0f9','#be13fa'
-    ];
-    function randomColor() { return palette[Math.floor(Math.random() * palette.length)]; }
+    const spawn = () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: -0.5 + Math.random(),
+      vy: -0.35 + Math.random() * 0.9,
+      a: 0.25 + Math.random() * 0.25,
+      r: 14 + Math.random() * 10,
+      s: sprites[Math.floor(Math.random() * sprites.length)]
+    });
 
-    class Dot {
-      constructor() {
-        this.reset();
-        this.color = randomColor();
-        this.radius = 2.4 + Math.random() * 2;
-      }
-      reset() {
-        this.x = Math.random() * width;
-        this.y = Math.random() * height;
-        this.vx = -0.6 + Math.random() * 1.2;
-        this.vy = -0.4 + Math.random() * 1.1;
-        this.alpha = 0.23 + Math.random() * 0.23;
-      }
-      move() {
-        this.x += this.vx; this.y += this.vy;
-        if(this.x < 0 || this.x > width || this.y < 0 || this.y > height) this.reset();
-      }
-      draw() {
-        ctx.save();
-        ctx.globalAlpha = this.alpha;
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 28;
-        ctx.fillStyle = this.color;
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.radius, 0, 2 * Math.PI);
-        ctx.fill();
-        ctx.restore();
-      }
+    function resize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const target = Math.round(Math.min(70, (width * height) / 22000));
+      while (dots.length < target) dots.push(spawn());
+      dots.length = target;
+      draw();
     }
-    const dots = Array(72).fill().map(() => new Dot());
 
-    function animate() {
-      if (!running) return;
+    function draw() {
       ctx.clearRect(0, 0, width, height);
-      dots.forEach(dot => {
-        dot.move();
-        dot.draw();
-      });
-      requestAnimationFrame(animate);
+      for (const d of dots) {
+        ctx.globalAlpha = d.a;
+        ctx.drawImage(d.s, d.x - d.r, d.y - d.r, d.r * 2, d.r * 2);
+      }
+      ctx.globalAlpha = 1;
     }
-    animate();
-    return () => { running = false; };
+
+    function frame(t) {
+      raf = requestAnimationFrame(frame);
+      if (t - last < 33) return; // ~30 fps is plenty for a background
+      const step = Math.min((t - last) / 16.7, 3);
+      last = t;
+      for (const d of dots) {
+        d.x += d.vx * step;
+        d.y += d.vy * step;
+        if (d.x < -30 || d.x > width + 30 || d.y < -30 || d.y > height + 30) Object.assign(d, spawn());
+      }
+      draw();
+    }
+
+    const onVisibility = () => {
+      cancelAnimationFrame(raf);
+      if (!document.hidden && !reduced) raf = requestAnimationFrame(frame);
+    };
+
+    resize();
+    window.addEventListener('resize', resize, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    if (!reduced) raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
-  return (
-    <canvas ref={canvasRef} className="animated-bg-canvas" style={{position:'fixed',top:0,left:0,zIndex:0,width:'100vw',height:'100vh', pointerEvents:'none'}}/>
-  );
+  return <canvas ref={canvasRef} className="animated-bg-canvas" aria-hidden="true" />;
 }

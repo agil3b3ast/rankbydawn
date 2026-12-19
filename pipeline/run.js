@@ -6,9 +6,10 @@
 //   node pipeline/run.js --no-fetch      # rebuild site data from the stored DB only
 //   node pipeline/run.js --igdb-max=2000 --steam-max=50   # quick local test
 //
-// Env: IGDB_CLIENT_ID, IGDB_CLIENT_SECRET (required for IGDB), RAWG_API_KEY (optional),
-//      STEAM_MAX_APPS (default 450), RAWG_MAX_REQUESTS (default 150),
-//      TIME_BUDGET_MIN (default 40), DATA_STORE_DIR, SITE_DATA_DIR
+// Env: IGDB_CLIENT_ID, IGDB_CLIENT_SECRET (required for IGDB), RAWG_API_KEY, RAWG_API_BASE,
+//      STEAM_MAX_APPS (default 450), RAWG_MAX_REQUESTS (default 300),
+//      GAMESTATUS_MAX_LOOKUPS (default 400), TIME_BUDGET_MIN (default 45),
+//      DATA_STORE_DIR, SITE_DATA_DIR
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,6 +20,7 @@ import { updateSteam } from './sources/steam.js';
 import { updateGameStatus } from './sources/gamestatus.js';
 import { updateGamePass } from './sources/gamepass.js';
 import { mergeCatalog, toIndexEntry } from './merge.js';
+import { computeMetrics } from './metrics.js';
 import { unixToIso } from './lib/util.js';
 
 // --- tiny .env loader for local runs (CI uses real env vars) ---
@@ -40,7 +42,7 @@ const only = args.only ? new Set(String(args.only).split(',')) : null;
 const want = (s) => !args['no-fetch'] && (!only || only.has(s));
 const SITE_DIR = path.resolve(env.SITE_DATA_DIR || 'public/data');
 const started = Date.now();
-const deadline = started + Number(env.TIME_BUDGET_MIN || 40) * 60000;
+const deadline = started + Number(env.TIME_BUDGET_MIN || 45) * 60000;
 const log = (...m) => console.log(`[${((Date.now() - started) / 1000).toFixed(0).padStart(4)}s]`, ...m);
 
 async function step(store, name, fn) {
@@ -78,12 +80,27 @@ function steamCandidates(store) {
   return [...seen.values()];
 }
 
+function gameStatusCandidates(store) {
+  // PC games of the catalog, most interesting first
+  const now = Date.now() / 1000;
+  return Object.values(store.igdb)
+    .filter((g) => g.platforms?.includes('PC') && (g.first || g.hypes > 0))
+    .map((g) => ({
+      uid: `igdb-${g.id}`,
+      name: g.name,
+      slug: g.slug,
+      steamId: g.steamId || null,
+      released: !!g.first && g.first <= now,
+      priority: (g.ratingCount || 0) + (g.hypes || 0) * 10 + (g.first && Math.abs(now - g.first) < 120 * 86400 ? 400 : 0)
+    }));
+}
+
 function writeSite(games, store) {
   const gamesDir = path.join(SITE_DIR, 'games');
   fs.rmSync(gamesDir, { recursive: true, force: true });
   fs.mkdirSync(gamesDir, { recursive: true });
 
-  games.sort((a, b) => b.popularity - a.popularity || a.name.localeCompare(b.name));
+  games.sort((a, b) => (b.metrics?.engagement || 0) - (a.metrics?.engagement || 0) || a.name.localeCompare(b.name));
   for (const g of games) fs.writeFileSync(path.join(gamesDir, `${g.id}.json`), JSON.stringify(g));
 
   const index = games.map(toIndexEntry);
@@ -98,6 +115,8 @@ function writeSite(games, store) {
     upcoming: games.filter((g) => !g.releaseDate || g.releaseDate > today).length,
     released: games.filter((g) => g.releaseDate && g.releaseDate <= today).length,
     platforms: [...new Set(games.flatMap((g) => g.platforms))].length,
+    ranked: games.filter((g) => g.metrics?.rank).length,
+    crack: games.reduce((acc, g) => ((acc[g.crack.status] = (acc[g.crack.status] || 0) + 1), acc), {}),
     bySource,
     sources: Object.fromEntries(
       Object.entries(store.meta.sources).map(([k, v]) => [k, { status: v.status, lastSuccess: v.lastSuccess, lastRun: v.lastRun }])
@@ -122,11 +141,24 @@ async function main() {
         log
       })
     );
-  if (want('gamestatus')) await step(store, 'gamestatus', () => updateGameStatus(store, { log }));
   if (want('gamepass')) await step(store, 'gamepass', () => updateGamePass(store, { log }));
   if (want('rawg'))
     await step(store, 'rawg', () =>
-      updateRawg(store, { apiKey: env.RAWG_API_KEY, maxRequests: Number(args['rawg-max'] || env.RAWG_MAX_REQUESTS || 150), log })
+      updateRawg(store, {
+        apiKey: env.RAWG_API_KEY,
+        baseUrl: env.RAWG_API_BASE,
+        maxRequests: Number(args['rawg-max'] || env.RAWG_MAX_REQUESTS || 300),
+        concurrency: Number(env.RAWG_CONCURRENCY || 3),
+        log
+      })
+    );
+  if (want('gamestatus'))
+    await step(store, 'gamestatus', () =>
+      updateGameStatus(store, gameStatusCandidates(store), {
+        maxLookups: Number(args['gamestatus-max'] ?? env.GAMESTATUS_MAX_LOOKUPS ?? 400),
+        deadline: started + (deadline - started) * 0.6, // leave time for Steam
+        log
+      })
     );
   // Steam last: it is the slowest and stops cleanly at the time budget.
   if (want('steam'))
@@ -135,6 +167,8 @@ async function main() {
     );
 
   const games = mergeCatalog(store);
+  const m = computeMetrics(games, store);
+  log(`Metrics: ${m.ranked} ranked games, ${m.withTrend} with a 7-day trend, calibrated: ${m.calibrated.join(", ") || "none"}`);
   store.meta.runs = [...(store.meta.runs || []), { at: new Date().toISOString(), games: games.length }].slice(-60);
   const size = saveStore(store);
   log(`Store saved (${(size / 1048576).toFixed(1)} MB gz)`);

@@ -32,7 +32,8 @@ export const SOURCE_LABELS = {
   steam: 'Steam',
   gamestatus: 'GameStatus',
   gamepass: 'Game Pass',
-  metacritic: 'Metacritic'
+  metacritic: 'Metacritic',
+  opencritic: 'OpenCritic'
 };
 
 export const GAMEPASS_LABELS = {
@@ -42,4 +43,13 @@ export const GAMEPASS_LABELS = {
   comingSoon: 'Coming to Game Pass',
   recentlyAdded: 'New on Game Pass',
   leavingSoon: 'Leaving Game Pass'
+};
+
+export const CRACK_LABELS = {
+  cracked: { icon: '🔓', label: 'Cracked', className: 'crack-cracked' },
+  uncracked: { icon: '🔒', label: 'Not cracked', className: 'crack-uncracked' },
+  'drm-free': { icon: '🕊', label: 'DRM-free', className: 'crack-free' },
+  unreleased: { icon: '⏳', label: 'Not released', className: 'crack-unreleased' },
+  unknown: { icon: '❔', label: 'No data', className: 'crack-unknown' },
+  'n/a': { icon: '🎮', label: 'No PC version', className: 'crack-unknown' }
 };

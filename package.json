@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "update": "node pipeline/run.js",
     "update:offline": "node pipeline/run.js --no-fetch",
-    "test": "node --test pipeline/test/*.test.js"
+    "test": "node --test pipeline/test/*.test.js",
+    "serve": "node scripts/serve.js",
+    "deploy:local": "vite build && node scripts/serve.js"
   },
   "dependencies": {
     "bulma": "^1.0.0",
