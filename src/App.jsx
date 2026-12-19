@@ -6,6 +6,7 @@ import GameModal from './GameModal';
 import AnimatedBg from './AnimatedBg';
 import FeaturedPage from './FeaturedPage';
 import RankingsPage from './RankingsPage';
+import FreePage from './FreePage';
 import FilterSortBar from './FilterSortBar';
 import Footer from './Footer';
 import { filterGames, sortGames, onMyPlatforms } from './filters';
@@ -16,7 +17,7 @@ import { useInfinite } from './useInfinite';
 import { num } from './format';
 
 const PAGE_SIZE = 24;
-export const TABS = ['featured', 'upcoming', 'released', 'rankings', 'search'];
+export const TABS = ['featured', 'upcoming', 'released', 'rankings', 'free', 'search'];
 const DEFAULT_SORT = { upcoming: 'releaseDate', released: 'releaseDate', search: 'relevance' };
 // Upcoming and Released hide games nobody has heard of unless asked.
 const defaultFilters = (tab) => (tab === 'upcoming' || tab === 'released' ? { notable: true } : {});
@@ -201,6 +202,7 @@ function App() {
         {ready && activeTab === 'rankings' && (
           <RankingsPage games={myGames} platforms={allPlatforms} genres={allGenres} onGameClick={openGame} />
         )}
+        {ready && activeTab === 'free' && <FreePage games={myGames} allGames={games} myPlatforms={myPlatforms} onGameClick={openGame} />}
         {ready && listTab && (
           <div className="container page-container">
             {activeTab === 'search' && (
@@ -222,7 +224,7 @@ function App() {
                 searchQuery={activeTab === 'search' ? null : searchQuery}
                 onSearch={setSearchQuery}
                 resultCount={filteredGames.length}
-                sorts={activeTab === 'upcoming' ? ['releaseDate', 'hype', 'popularity', 'name'] : activeTab === 'search' ? ['relevance', 'score', 'popularity', 'releaseDate', 'name'] : ['releaseDate', 'score', 'trend', 'popularity', 'critic', 'user', 'deal', 'name']}
+                sorts={activeTab === 'upcoming' ? ['releaseDate', 'hype', 'popularity', 'name'] : activeTab === 'search' ? ['relevance', 'score', 'popularity', 'releaseDate', 'price', 'name'] : ['releaseDate', 'score', 'trend', 'popularity', 'critic', 'user', 'deal', 'price', 'name']}
                 tab={activeTab}
               />
             )}

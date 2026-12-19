@@ -36,6 +36,9 @@ Il sito legge file JSON statici:
 | **OpenCritic** | pagine pubbliche di elenco | Top Critic Average, % critici che lo consigliano, tier, numero recensioni | 1 pagina / 2 s, novità ogni giorno + archivio a rotazione |
 | **Xbox Game Pass** | cataloghi pubblici xbox.com | badge Game Pass console/PC/EA Play, "in arrivo", "in uscita" | ~6 + poche richieste/giorno |
 | **CheapShark** | API pubblica, chiamata dal browser | offerte attuali nei negozi PC e prezzo minimo storico (USD) | solo quando si apre la scheda di un gioco PC |
+| **GamerPower** | API pubblica (CORS), dal browser + copia giornaliera | giochi regalati a tempo (Steam, Epic, GOG, console…) con scadenza e valore; obbligo di citare la fonte (fatto nel footer e nella pagina Free) | 1 richiesta/giorno + 1 per visita alla pagina Free |
+| **Epic Games Store** | feed pubblico delle promozioni | giochi gratis di questa settimana e della prossima | 1 richiesta/giorno (niente CORS: solo pipeline) |
+| **Allkeyshop** | solo link alla ricerca | confronto prezzi delle chiavi (negozi ufficiali e rivenditori) | nessuna richiesta automatica: il sito non risponde bene ai bot, quindi solo un link per l'utente |
 
 Le pagine Metacritic/OpenCritic vengono lette con uno User-Agent onesto, senza aggirare protezioni; se un sito
 risponde 403/429 la fonte si ferma per quel giorno. Da GameStatus si pubblica **solo lo stato** del crack (sì/no,
@@ -82,6 +85,13 @@ Gli stati 🛡 e 🔑 sono *dedotti* e la scheda lo dice chiaramente.
 - "Le mie piattaforme" (PC, PlayStation, Xbox, Switch, Mobile, Game Pass) salvate nel browser e applicate a tutte le pagine.
 - "Solo giochi conosciuti" attivo di default in In uscita/Usciti; giochi solo per adulti (tema IGDB "Erotic", ESRB AO, tag espliciti) nascosti di default.
 - Piattaforme da IGDB quando c'è (RAWG non distingue Switch da Switch 2); DLC ed espansioni elencati da RAWG come giochi vengono scartati.
+
+## Giochi gratis (#/free)
+
+- **Gratis da tenere, a tempo**: elenco live di GamerPower (copia del giorno se non risponde) + "prossimi su Epic". Collegati ai giochi del catalogo per titolo, così si vede subito il voto; ordinati per interesse (voto + popolarità), poi per valore.
+- **Free-to-play migliori adesso**: `0,3·caldo + 0,35·diffusione + 0,35·voto + bonus classifica Steam`. La diffusione è il numero di voti in scala logaritmica; per i giochi non venduti su Steam (Fortnite, LoL…) si usa il percentile di popolarità cross-piattaforma, perché i voti Steam non li vedono. Free-to-play = Steam `is_free`, oppure tag RAWG, oppure una breve lista curata (`KNOWN_F2P` in `pipeline/merge.js`) di grandi F2P non su Steam.
+- **Diventati gratis di recente**: il passaggio da prezzo a F2P viene rilevato confrontando ogni giorno il prezzo Steam con quello del giorno prima (Steam non espone uno storico): la lista si riempie da sola nel tempo. Nel frattempo mostra anche le nuove uscite F2P con un pubblico reale (≥1000 voti, o molto seguite).
+- **Filtro prezzo** nelle liste (Altri filtri): Gratis, < $5, $5–15, $15–30, $30–60, $60+, e ordinamento "Prezzo (dal più basso)". Prezzi Steam USA in USD; i giochi senza prezzo Steam sono esclusi quando si sceglie una fascia (tranne i F2P).
 
 ## Messa online (una volta sola)
 

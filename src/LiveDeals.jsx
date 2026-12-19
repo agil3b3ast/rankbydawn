@@ -77,6 +77,13 @@ export default function LiveDeals({ steamId, name }) {
               {' · '}US stores, USD · via CheapShark
             </p>
           )}
+          <p className="muted">
+            Key resellers too:{' '}
+            <a href={`https://www.allkeyshop.com/blog/products/?search_name=${encodeURIComponent(name)}`} target="_blank" rel="noopener noreferrer">
+              compare on Allkeyshop ↗
+            </a>{' '}
+            (check the seller rating and the key’s region)
+          </p>
         </>
       )}
     </div>

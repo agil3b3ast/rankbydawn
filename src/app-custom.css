@@ -658,3 +658,51 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #3b1a8a55, transpar
   .cinematic .hero-slide.is-on { animation: none; }
   .cinematic .hero-video, .cinematic .hero-slide { transition: none; }
 }
+
+/* ---- v6: Free page (giveaways, free-to-play, recently free) ---- */
+.badge-free { background: #0f5e3f; color: #7dffc4; }
+.free-jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+.free-jump a { padding: 6px 14px; border-radius: 999px; border: 1px solid #5ee6a855; background: #5ee6a814; color: #bff5dc; font-weight: 700; font-size: .92em; }
+.free-jump a:hover { background: #5ee6a830; color: #fff; }
+.free-section { margin: 28px 0 8px; scroll-margin-top: 80px; }
+.free-section .showcase-title { color: #5ee6a8; }
+.free-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.free-sub { margin: 22px 0 10px; font-weight: 800; color: #d8e2ff; font-size: 1.1em; }
+.free-credit { margin-top: 12px; font-size: .88em; }
+.free-credit a, .live-deals a { color: var(--cyan); }
+.seg { display: inline-flex; border: 1px solid #5ee6a855; border-radius: 10px; overflow: hidden; }
+.seg button { background: transparent; color: #c9d6ff; border: 0; padding: 7px 12px; font: inherit; font-size: .9em; cursor: pointer; }
+.seg button + button { border-left: 1px solid #5ee6a833; }
+.seg button.is-on { background: #5ee6a8; color: #062016; font-weight: 800; }
+.show-more { display: block; margin: 14px auto 0; padding: 9px 22px; border-radius: 10px; border: 1px solid #5ee6a877; background: #5ee6a81a; color: #dffbef; font: inherit; font-weight: 700; cursor: pointer; }
+.show-more:hover { background: #5ee6a833; }
+.giveaway-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 14px; }
+.giveaway { display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: linear-gradient(160deg, var(--panel-2), var(--panel)); border: 1.5px solid #5ee6a833; }
+.giveaway-figure { position: relative; aspect-ratio: 16/9; background: #0b0518; }
+.giveaway-figure img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.giveaway-store { position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 8px; background: #000b; color: #fff; font-size: .78em; font-weight: 700; backdrop-filter: blur(4px); }
+.giveaway-score { position: absolute; right: 8px; bottom: 8px; }
+.giveaway-body { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; flex: 1; }
+.giveaway-title { font-weight: 800; color: #fff; line-height: 1.25; font-size: 1.02em; }
+.giveaway-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: #b8c4ef; font-size: .88em; }
+.giveaway-meta s { color: #d8e2ff; }
+.giveaway-when { color: #bff5dc; font-weight: 700; }
+.giveaway-when.is-urgent { color: #ffb347; }
+.giveaway-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 4px; }
+.giveaway-get { padding: 6px 14px; border-radius: 9px; background: #5ee6a8; color: #062016 !important; font-weight: 800; font-size: .9em; }
+.giveaway-get:hover { background: #8ff2c3; }
+.giveaway-more { padding: 6px 12px; border-radius: 9px; border: 1px solid #ffffff33; background: transparent; color: #d8e2ff; font: inherit; font-size: .88em; cursor: pointer; }
+.giveaway-more:hover { border-color: #fff; color: #fff; }
+.free-timeline { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 8px 16px; }
+.free-timeline button { width: 100%; display: grid; grid-template-columns: 4.2em 72px 1fr auto; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; border: 1px solid #ffffff14; background: #ffffff08; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.free-timeline button:hover { background: #5ee6a814; border-color: #5ee6a855; }
+.free-timeline time { color: #5ee6a8; font-weight: 800; font-size: .88em; white-space: nowrap; }
+.free-timeline img, .free-timeline .ft-img { width: 72px; height: 40px; object-fit: cover; border-radius: 6px; background: #0b0518; }
+.ft-name { min-width: 0; display: flex; flex-direction: column; }
+.ft-name b { color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ft-name small { color: #b8c4ef; }
+@media (max-width: 600px) {
+  .free-timeline button { grid-template-columns: 4.2em 56px 1fr auto; gap: 8px; }
+  .free-timeline img, .free-timeline .ft-img { width: 56px; height: 32px; }
+  .seg button { padding: 6px 9px; font-size: .84em; }
+}

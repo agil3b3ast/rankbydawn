@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import Carousel from './Carousel';
 import { todayIso } from './data';
+import { isFree, playInterest } from './filters';
 
 const DAY = 86400000;
 const isoOffset = (days) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
@@ -93,6 +94,17 @@ export default function FeaturedPage({ games, onGameClick, onShowAll }) {
         subtitle: 'Steam discounts on games rated 75 or more',
         color: '#beee11',
         games: pick(released.filter((g) => g.discount >= 25 && g.rank && g.rating.score >= 75).sort((a, b) => b.discount * b.rating.score - a.discount * a.rating.score))
+      },
+      {
+        title: '🆓 Free to play, and worth it',
+        subtitle: 'The free games people play most right now, weighted by how good they are',
+        color: '#5ee6a8',
+        more: 'free',
+        games: pick(
+          released
+            .filter((g) => isFree(g) && ((g.hot ?? 0) >= 60 || g.rating.count >= 200))
+            .sort((a, b) => playInterest(b) - playInterest(a))
+        )
       },
       {
         title: '🟢 New & coming to Game Pass',

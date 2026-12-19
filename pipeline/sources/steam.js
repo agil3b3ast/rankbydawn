@@ -99,6 +99,19 @@ async function fetchQuickBatch(ids) {
   return out;
 }
 
+/**
+ * Paid → free-to-play transitions, detected by comparing today's price with the
+ * one stored by the previous run (Steam keeps no price history we can read).
+ * A 100%-off promotion is a giveaway, not free-to-play, so only is_free counts.
+ */
+export function wentFree(prev, q) {
+  if (!q.isFree) return null;
+  if (prev?.wentFree) return prev.wentFree;
+  if (prev?.ok && !prev.isFree && prev.price && !/^\$?0(\.00)?$/.test(prev.price))
+    return { since: new Date().toISOString().slice(0, 10), was: prev.originalPrice || prev.price };
+  return null;
+}
+
 /** How long a Steam record stays fresh, based on how "hot" the game is. */
 function maxAgeMs(releaseIso) {
   if (!releaseIso) return 7 * DAY;
@@ -126,6 +139,8 @@ export async function updateSteam(store, candidates, cfg) {
     try {
       const batch = await fetchQuickBatch(allIds.slice(i, i + 100));
       for (const [id, q] of Object.entries(batch)) {
+        const prev = store.steam[id]?.quick;
+        if (q.ok) q.wentFree = wentFree(prev, q);
         store.steam[id] = { ...(store.steam[id] || { id: Number(id) }), quick: q };
         if (q.ok) quickOk++;
       }

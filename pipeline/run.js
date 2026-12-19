@@ -23,9 +23,10 @@ import { updateGamePass } from './sources/gamepass.js';
 import { updateMetacritic, slugFromUrl } from './sources/metacritic.js';
 import { updateOpenCritic } from './sources/opencritic.js';
 import { updatePopularity } from './sources/popularity.js';
+import { updateFreeGames } from './sources/freegames.js';
 import { mergeCatalog, toIndexEntry, packIndex } from './merge.js';
 import { computeMetrics } from './metrics.js';
-import { unixToIso } from './lib/util.js';
+import { unixToIso, normTitle } from './lib/util.js';
 
 // --- tiny .env loader for local runs (CI uses real env vars) ---
 if (fs.existsSync('.env')) {
@@ -135,6 +136,24 @@ function inHomeIndex(e, deals) {
   return (e.gamePass || []).some((l) => l === 'recentlyAdded' || l === 'comingSoon');
 }
 
+/** data/free.json: today's giveaways, linked to catalog games when the title matches. */
+function writeFreeGames(games, store) {
+  const byTitle = new Map();
+  // games are sorted by engagement, so the best-known game wins a shared title
+  for (const g of games) {
+    const k = normTitle(g.name);
+    if (k && !byTitle.has(k)) byTitle.set(k, g.id);
+  }
+  const link = (o) => ({ ...o, gameId: byTitle.get(normTitle(o.title)) || null });
+  const fg = store.freegames || {};
+  const free = {
+    generatedAt: fg.fetchedAt || null,
+    giveaways: (fg.giveaways || []).map(link),
+    epic: (fg.epic || []).map(link)
+  };
+  fs.writeFileSync(path.join(SITE_DIR, 'free.json'), JSON.stringify(free));
+}
+
 function writeSite(games, store) {
   const gamesDir = path.join(SITE_DIR, 'games');
   fs.rmSync(gamesDir, { recursive: true, force: true });
@@ -155,6 +174,8 @@ function writeSite(games, store) {
   );
   const top = index.filter((e, i) => i < TOP_INDEX_SIZE || inHomeIndex(e, deals));
   fs.writeFileSync(path.join(SITE_DIR, 'index-top.json'), JSON.stringify(packIndex(top)));
+
+  writeFreeGames(games, store);
 
   const bySource = {};
   for (const g of games) for (const s of g.metadata.dataSources) bySource[s] = (bySource[s] || 0) + 1;
@@ -195,6 +216,7 @@ async function main() {
     await step(store, 'popularity', () =>
       updatePopularity(store, { clientId: env.IGDB_CLIENT_ID || env.CLIENT_ID, clientSecret: env.IGDB_CLIENT_SECRET || env.CLIENT_SECRET, log })
     );
+  if (want('freegames')) await step(store, 'freegames', () => updateFreeGames(store, { log }));
   if (want('gamepass')) await step(store, 'gamepass', () => updateGamePass(store, { log }));
   if (want('rawg'))
     await step(store, 'rawg', () =>

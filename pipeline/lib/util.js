@@ -21,7 +21,7 @@ export function normTitle(title) {
     .trim();
   t = t
     .split(' ')
-    .map((w) => ROMAN[w] ?? w)
+    .map((w) => (Object.hasOwn(ROMAN, w) ? ROMAN[w] : w))
     .filter((w) => w !== 'the')
     .join(' ');
   return t;

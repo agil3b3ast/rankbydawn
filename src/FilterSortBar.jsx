@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CRACK_LABELS } from './data';
-import { SORTS } from './filters';
+import { SORTS, PRICE_BANDS } from './filters';
 import { num } from './format';
 
 // Main controls (search, platform, sort) always visible; the rest behind
@@ -8,7 +8,7 @@ import { num } from './format';
 export default function FilterSortBar({ platforms, genres, years, onFilter, filters, sort, onSort, onSearch, searchQuery, resultCount, sorts = Object.keys(SORTS), defaults = {} }) {
   const [open, setOpen] = useState(false);
   const set = (k, v) => onFilter({ ...filters, [k]: v || undefined });
-  const extra = ['genre', 'year', 'minScore', 'crack', 'gamePass', 'onSale', 'adult'].filter((k) => filters[k]).length;
+  const extra = ['genre', 'year', 'minScore', 'price', 'crack', 'gamePass', 'onSale', 'adult'].filter((k) => filters[k]).length;
   const active = Object.entries(filters).filter(([k, v]) => v && k !== 'notable').length + (searchQuery ? 1 : 0);
   return (
     <div className="filter-bar">
@@ -60,6 +60,16 @@ export default function FilterSortBar({ platforms, genres, years, onFilter, filt
             <option value="70">Good (70+)</option>
             <option value="80">Great (80+)</option>
             <option value="90">Acclaimed (90+)</option>
+          </select>
+          <select
+            onChange={(e) => set('price', e.target.value)}
+            value={filters.price || ''}
+            className="filter-select yellow"
+            aria-label="Price"
+            title="Current Steam price (US store, USD). Games not sold on Steam have no price here, except free-to-play ones."
+          >
+            <option value="">Any price</option>
+            {Object.entries(PRICE_BANDS).map(([k, [label]]) => <option value={k} key={k}>{label}</option>)}
           </select>
           <select onChange={(e) => set('crack', e.target.value)} value={filters.crack || ''} className="filter-select lime" aria-label="PC crack status">
             <option value="">PC crack: any</option>

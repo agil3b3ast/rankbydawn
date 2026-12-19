@@ -30,6 +30,7 @@ function normalize(g) {
     platforms: uniq((g.platforms || []).map((p) => normalizePlatformName(p.platform?.name))),
     genres: uniq((g.genres || []).map((x) => x.name)),
     tags: uniq((g.tags || []).filter((t) => t.language === 'eng').map((t) => t.name)).slice(0, 12),
+    f2p: (g.tags || []).some((t) => t.slug === 'free-to-play'), // checked on every tag, not only the 12 kept
     stores: uniq((g.stores || []).map((s) => s.store?.slug)),
     screenshots: (g.short_screenshots || []).map((s) => s.image).filter(Boolean).slice(1, 8),
     updated: g.updated || null

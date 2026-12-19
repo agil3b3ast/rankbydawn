@@ -25,6 +25,7 @@ const GameCard = ({ game, onClick }) => {
           {onGamePass && <span className="badge badge-gp">Game Pass</span>}
           {comingToGamePass && <span className="badge badge-gp-soon">Soon on GP</span>}
           {game.discount > 0 && <span className="badge badge-sale">-{game.discount}%</span>}
+          {game.wentFree && <span className="badge badge-free" title={`Went free-to-play on ${game.wentFree}`}>Now free</span>}
         </div>
         {game.rating?.score > 0 && (
           <div className="card-score">
@@ -57,7 +58,11 @@ const GameCard = ({ game, onClick }) => {
               : 'No ratings yet'}
         </span>
         {game.crack && game.crack !== 'unreleased' && <CrackBadge status={game.crack} denuvo={game.denuvo} compact />}
-        {game.price && <span className="card-price" title={game.price === 'Free' ? 'Free to play' : 'Steam price (US store)'}>{game.price === 'Free' ? 'Free' : game.price}</span>}
+        {game.price ? (
+          <span className="card-price" title={game.price === 'Free' ? 'Free to play' : 'Steam price (US store)'}>{game.price}</span>
+        ) : game.f2p ? (
+          <span className="card-price" title="Free to play">Free</span>
+        ) : null}
       </footer>
     </article>
   );

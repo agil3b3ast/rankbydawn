@@ -28,6 +28,44 @@ export const PLATFORM_FAMILIES = {
 export const onMyPlatforms = (g, mine) =>
   !mine?.length || mine.some((f) => (f === 'Game Pass' ? g.gamePass?.length : g.platforms.some(PLATFORM_FAMILIES[f] || (() => false))));
 
+/** Current price in USD (Steam US store), 0 when free, null when unknown (not on Steam). */
+export function priceOf(g) {
+  if (g.price === 'Free' || (!g.price && g.f2p)) return 0;
+  if (!g.price) return null;
+  const v = Number(String(g.price).replace(/[^0-9.]/g, ''));
+  return Number.isFinite(v) ? v : null;
+}
+export const isFree = (g) => priceOf(g) === 0;
+
+/**
+ * "Worth playing right now", for free games: how active it is now (hot is a percentile,
+ * so it saturates near 100 for every big game), how many people play/rate it (log scale:
+ * 10M → 100, 100k → 71, 4k → 51; popularity percentile for games not on Steam), Steam's most-played chart, and how good it is.
+ */
+export function playInterest(g) {
+  let reach = Math.min(100, (Math.log10(1 + (g.popularity || 0)) / 7) * 100);
+  // not sold on Steam (Fortnite, LoL…): review counts miss most players, so use the
+  // cross-platform popularity percentile instead
+  if (!g.price && g.pop != null) reach = Math.max(reach, g.pop - 5);
+  const chart = g.chart ? 10 * (1 - Math.min(g.chart, 100) / 100) : 0;
+  return 0.3 * (g.hot ?? 0) + 0.35 * reach + 0.35 * (g.rating.score || 55) + chart;
+}
+
+/** Price bands of the list filter: [label, min (inclusive), max (exclusive)]. */
+export const PRICE_BANDS = {
+  free: ['Free', 0, 0.001],
+  u5: ['Under $5', 0.001, 5],
+  '5-15': ['$5 – $15', 5, 15],
+  '15-30': ['$15 – $30', 15, 30],
+  '30-60': ['$30 – $60', 30, 60],
+  '60+': ['$60 and more', 60, Infinity]
+};
+const inBand = (g, band) => {
+  const b = PRICE_BANDS[band];
+  const p = priceOf(g);
+  return !b || (p != null && p >= b[1] && p < b[2]);
+};
+
 export function filterGames(games, filter, searchQuery = '') {
   const words = fold(searchQuery).split(/\s+/).filter(Boolean);
   return games.filter((game) => {
@@ -44,6 +82,7 @@ export function filterGames(games, filter, searchQuery = '') {
     if (filter.crack && (game.crack || 'unknown') !== filter.crack) return false;
     if (filter.year && !(game.releaseDate || '').startsWith(filter.year)) return false;
     if (filter.onSale && !(game.discount > 0)) return false;
+    if (filter.price && !inBand(game, filter.price)) return false;
     return true;
   });
 }
@@ -74,6 +113,7 @@ export const SORTS = {
   critic: 'Critics’ favourites',
   user: 'Players’ favourites',
   deal: 'Best deals',
+  price: 'Price (low to high)',
   name: 'Name (A–Z)'
 };
 
@@ -88,6 +128,8 @@ export function sortGames(games, sortField, dir = 'desc') {
     popularity: (a, b) => b.popularity - a.popularity,
     trend: (a, b) => (b.trend ?? -1) - (a.trend ?? -1) || b.popularity - a.popularity,
     hype: (a, b) => (b.hypeIdx ?? -1) - (a.hypeIdx ?? -1) || b.hype - a.hype,
+    // unknown prices last; same price: best ranked first
+    price: (a, b) => (priceOf(a) ?? 1e9) - (priceOf(b) ?? 1e9) || rankScoreOf(b) - rankScoreOf(a),
     deal: (a, b) => (b.discount || 0) * (b.rating.score || 50) - (a.discount || 0) * (a.rating.score || 50)
   }[sortField];
   return by ? [...games].sort(by) : games;

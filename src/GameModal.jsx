@@ -23,7 +23,7 @@ function LinkButtons({ title, links }) {
       <strong className="link-block-title">{title}</strong>
       <div className="link-buttons">
         {links.map((link) => (
-          <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" className="link-button">
+          <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" className="link-button" title={link.title}>
             {link.icon && <span>{link.icon}</span>} {link.name}
           </a>
         ))}
@@ -218,6 +218,19 @@ const shouting = (t) => {
   return letters.length > 80 && letters.replace(/[^A-Z]/g, '').length / letters.length > 0.5;
 };
 
+// Official stores, plus Allkeyshop to compare key prices across resellers (not for free games).
+function buyLinks(game) {
+  const links = game.stores.map((s) => ({ ...s, icon: '🛒' }));
+  if (game.price !== 'Free' && !game.f2p)
+    links.push({
+      name: 'Compare key prices · Allkeyshop',
+      url: `https://www.allkeyshop.com/blog/products/?search_name=${encodeURIComponent(game.name)}`,
+      icon: '🔑',
+      title: 'Price comparison of official stores and key resellers. Resellers can be cheaper: check the seller rating and the region of the key.'
+    });
+  return links;
+}
+
 function usefulLinks(game) {
   const q = encodeURIComponent(game.name);
   const links = [
@@ -273,9 +286,10 @@ function GameHead({ g, game }) {
               <ScoreBadge score={score} conf={game?.metrics?.confidence ?? g.conf} size="sm" /> {scoreWords(score)}
             </span>
           )}
+          {!g.price && g.f2p && <span className="fact">💲 Free to play</span>}
           {g.price && (
             <span className="fact">
-              💲 {g.price === 'Free' ? 'Free to play' : `${g.price} on Steam`}
+              💲 {g.price === 'Free' ? (g.wentFree ? `Free to play since ${fmtDate(g.wentFree.since || g.wentFree)}${g.wentFree.was ? ` (was ${g.wentFree.was})` : ''}` : 'Free to play') : `${g.price} on Steam`}
               {g.discount > 0 && <small> −{g.discount}%{g.originalPrice ? `, was ${g.originalPrice}` : ''}</small>}
             </span>
           )}
@@ -363,7 +377,7 @@ const GameModal = ({ gameId, indexEntry, open, onClose, byId, onOpen }) => {
                   <MetricsPanel game={game} released={released} />
                   {onPc && released && <LiveDeals steamId={game.steamId} name={game.name} />}
                   {onPc && <CrackPanel crack={game.crack} />}
-                  <LinkButtons title="🛒 Where to buy" links={game.stores.map((s) => ({ ...s, icon: '🛒' }))} />
+                  <LinkButtons title="🛒 Where to buy" links={buyLinks(game)} />
                   <Videos videos={game.videos || []} />
                   <Screenshots screenshots={game.images?.screenshots} />
                   {about && (

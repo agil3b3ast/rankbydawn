@@ -4,7 +4,8 @@ const TABS = [
   ['featured', 'Home'],
   ['upcoming', 'Upcoming'],
   ['released', 'Released'],
-  ['rankings', 'Rankings']
+  ['rankings', 'Rankings'],
+  ['free', 'Free']
 ];
 
 // Always-visible tab bar with a search box that works from every page.
