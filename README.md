@@ -1,6 +1,6 @@
 # Rank by Dawn — ogni gioco, misurato
 
-Sito: <https://agil3b3ast.github.io/therankofus/>
+Sito: <https://agil3b3ast.github.io/rankbydawn/>
 
 Sito statico con tutti i giochi PC e console: voti di critica e giocatori da più fonti, cosa è di tendenza adesso,
 classifiche di sempre, date di uscita, DRM e protezioni PC, prezzi in euro, giochi gratis e Game Pass. Si aggiorna da solo ogni giorno.
@@ -124,7 +124,7 @@ npm test                      # test della pipeline
 npm run deploy:local          # build + server locale identico a GitHub Pages
 ```
 
-`npm run deploy:local` serve `dist/` su `http://localhost:8080/therankofus/` (gzip, cache come su Pages) e stampa
+`npm run deploy:local` serve `dist/` su `http://localhost:8080/rankbydawn/` (gzip, cache come su Pages) e stampa
 anche l'indirizzo per aprire il sito dal telefono sulla stessa rete Wi-Fi.
 
 ## Struttura

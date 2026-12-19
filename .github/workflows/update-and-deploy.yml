@@ -111,6 +111,7 @@ jobs:
           VITE_DONATE_URL: ${{ vars.DONATE_URL }}
           VITE_ALLKEYSHOP_TEMPLATE: ${{ vars.ALLKEYSHOP_TEMPLATE }}
           VITE_INSTANT_GAMING_IGR: ${{ vars.INSTANT_GAMING_IGR }}
+          VITE_SPONSOR: ${{ vars.SPONSOR }}
           # operator identity and private contact for Privacy/Terms (public on the site, kept out of the repo)
           VITE_OPERATOR_NAME: ${{ vars.OPERATOR_NAME }}
           VITE_CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}

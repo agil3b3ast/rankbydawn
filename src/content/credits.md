@@ -23,4 +23,4 @@ Fonts: Sora, Manrope, JetBrains Mono and Unbounded, under the SIL Open Font Lice
 
 ## Trademarks
 
-Rank by Dawn is an independent project. It is **not affiliated with, endorsed or sponsored by** any publisher, platform holder or data source listed here. Game names, logos, cover art, screenshots and trailers belong to their respective owners and are shown to identify and describe the games. If you own content shown here and want it removed, open an issue on [GitHub](https://github.com/agil3b3ast/therankofus/issues).
+Rank by Dawn is an independent project. It is **not affiliated with, endorsed or sponsored by** any publisher, platform holder or data source listed here. Game names, logos, cover art, screenshots and trailers belong to their respective owners and are shown to identify and describe the games. If you own content shown here and want it removed, open an issue on [GitHub](https://github.com/agil3b3ast/rankbydawn/issues).

@@ -4,5 +4,5 @@ export const BRAND = {
   short: 'Rank by Dawn',
   score: 'Dawn score',
   tagline: 'Every game. Measured.',
-  url: 'https://agil3b3ast.github.io/therankofus/'
+  url: 'https://agil3b3ast.github.io/rankbydawn/'
 };

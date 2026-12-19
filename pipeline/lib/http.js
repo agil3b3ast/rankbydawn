@@ -2,7 +2,7 @@
 // retry with exponential backoff, and a per-host rate limiter so every source
 // stays inside its documented/free limits.
 
-const UA = 'TheRankOfUsBot/1.0 (+https://agil3b3ast.github.io/therankofus/; open-source game catalogue, one daily run)';
+const UA = 'RankByDawnBot/1.0 (+https://agil3b3ast.github.io/rankbydawn/; open-source game catalogue, one daily run)';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

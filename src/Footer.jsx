@@ -44,7 +44,7 @@ export default function Footer({ meta, onNavigate }) {
             <li>{link('privacy', 'Privacy')}</li>
             <li>{link('terms', 'Terms')}</li>
             <li>{link('disclosure', 'Affiliate disclosure')}</li>
-            <li><a href="https://github.com/agil3b3ast/therankofus/issues" {...ext}>Report a mistake</a></li>
+            <li><a href="https://github.com/agil3b3ast/rankbydawn/issues" {...ext}>Report a mistake</a></li>
           </ul>
         </nav>
       </div>

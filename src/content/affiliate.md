@@ -20,6 +20,9 @@ Rank by Dawn is free. To cover costs and time, some links to stores and price-co
 ## Key resellers
 Some price-comparison results include unofficial key resellers. Read the "Key resellers" note in the Terms before buying.
 
+## Sponsorship
+{{SPONSOR_STATUS}}
+
 ## Donations
 {{DONATE_STATUS}}
 

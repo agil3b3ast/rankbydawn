@@ -7,6 +7,7 @@ import { MetricsPanel, CrackPanel } from './MetricsPanel';
 import { ScoreBadge } from './Badges';
 import LiveDeals from './LiveDeals';
 import Community from './Community';
+import SponsorSlot from './SponsorSlot';
 import { keyShopLinks } from './monetization';
 import { fmtEur } from './filters';
 import { BRAND } from './brand';
@@ -443,6 +444,7 @@ const GameModal = ({ gameId, indexEntry, open, onClose, byId, onOpen }) => {
                   </div>
                   <LinkButtons title="Official links" links={game.websites.map((w) => ({ name: w.label, url: w.url, icon: '' }))} />
                   <LinkButtons title="More about this game" links={usefulLinks(game)} />
+                  <SponsorSlot className="in-modal" />
                   <div className="meta-info">
                     <p className="field-row">
                       <strong>Data from</strong>

@@ -407,3 +407,13 @@ strong, b { font-weight: 700; }
 .skip-link { position: absolute; left: 12px; top: -48px; z-index: 1000; background: var(--moon); color: var(--night); padding: 8px 14px; border-radius: 8px; font-weight: 600; }
 .skip-link:focus { top: 12px; }
 .site-main:focus { outline: none; }
+
+/* Sponsor slot: one per page, labelled, static */
+.sponsor-slot { position: relative; margin: 8px 0 28px; border: 1px solid var(--line-2); border-radius: 14px; overflow: hidden; }
+.sponsor-slot a { display: flex; align-items: center; gap: 16px; padding: 12px; color: inherit; text-decoration: none; }
+.sponsor-slot img { width: 184px; aspect-ratio: 460 / 215; object-fit: cover; border-radius: 8px; flex: 0 0 auto; }
+.sponsor-text { display: flex; flex-direction: column; gap: 4px; }
+.sponsor-text span { color: var(--soft); font-size: .92em; }
+.sponsor-label { position: absolute; top: 8px; right: 10px; font-size: .7em; letter-spacing: .12em; text-transform: uppercase; color: var(--soft); }
+.sponsor-slot.in-modal { margin: 18px 0; }
+@media (max-width: 560px) { .sponsor-slot a { flex-direction: column; align-items: flex-start; } .sponsor-slot img { width: 100%; } .sponsor-label { position: static; display: block; padding: 10px 12px 0; } }

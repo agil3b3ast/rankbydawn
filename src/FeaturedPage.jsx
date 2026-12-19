@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import SponsorSlot from './SponsorSlot';
 import Carousel from './Carousel';
 import { todayIso } from './data';
 import { isFree, playInterest, saleOf } from './filters';
@@ -128,8 +129,11 @@ export default function FeaturedPage({ games, onGameClick, onShowAll }) {
 
   return (
     <div className="showcases container">
-      {sections.map((s) => (
-        <Section key={s.title} {...s} onGameClick={onGameClick} onShowAll={onShowAll} />
+      {sections.map((s, i) => (
+        <React.Fragment key={s.title}>
+          <Section {...s} onGameClick={onGameClick} onShowAll={onShowAll} />
+          {i === 1 && <SponsorSlot />}
+        </React.Fragment>
       ))}
     </div>
   );

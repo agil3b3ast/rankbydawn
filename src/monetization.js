@@ -3,6 +3,8 @@
 //   VITE_DONATE_URL          Ko-fi / PayPal.me / GitHub Sponsors page
 //   VITE_ALLKEYSHOP_TEMPLATE Allkeyshop affiliate link with {q} where the game name goes
 //   VITE_INSTANT_GAMING_IGR  Instant Gaming referral code (the value of igr=)
+//   VITE_SPONSOR             one direct sponsor: "Name|https://link|image|One line of text", where image is a
+//                            file under public/sponsor/ (e.g. sponsor/banner.webp) or a Steam CDN image URL
 // Unset values keep the site plain: ordinary links, no affiliate parameters, no donate button.
 // Rule (CheapShark terms): never add our own affiliate code to stores CheapShark tracks
 // (Steam, GOG, Epic, Fanatical, GMG, Gamesplanet…). See docs/LAUNCH.md.
@@ -11,8 +13,19 @@ const clean = (v, re) => (typeof v === 'string' && re.test(v.trim()) ? v.trim() 
 export const MONETIZATION = {
   allkeyshopTemplate: clean(env.VITE_ALLKEYSHOP_TEMPLATE, /^https:\/\/(www\.)?allkeyshop\.com\/.*\{q\}/),
   instantGamingIgr: clean(env.VITE_INSTANT_GAMING_IGR, /^[A-Za-z0-9_-]{1,40}$/),
-  donateUrl: clean(env.VITE_DONATE_URL, /^https:\/\/[^\s"'<>]+$/)
+  donateUrl: clean(env.VITE_DONATE_URL, /^https:\/\/[^\s"'<>]+$/),
+  sponsor: parseSponsor(env.VITE_SPONSOR)
 };
+
+// One clearly labelled slot, no third-party script: the image is ours or from a CDN the CSP already allows.
+function parseSponsor(v) {
+  if (typeof v !== 'string') return null;
+  const [name, url, image, text = ''] = v.split('|').map((x) => x.trim());
+  const okImage = /^sponsor\/[\w.-]+\.(webp|png|jpe?g|avif)$/i.test(image || '') ||
+    /^https:\/\/(shared\.)?(cdn\.)?(akamai|fastly|cloudflare)\.steamstatic\.com\/[^\s"'<>]+$/.test(image || '');
+  if (!name || name.length > 60 || !/^https:\/\/[^\s"'<>]+$/.test(url || '') || !okImage) return null;
+  return { name, url, image, text: text.slice(0, 140) };
+}
 
 const q = (name) => encodeURIComponent(name);
 

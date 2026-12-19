@@ -32,4 +32,4 @@ For PC games we show which protection a game ships with (for example Denuvo, or 
 
 ## Updates
 
-Everything is rebuilt every day by an automated pipeline. Data is provided as is and can contain mistakes: if you spot one, tell us on [GitHub](https://github.com/agil3b3ast/therankofus/issues).
+Everything is rebuilt every day by an automated pipeline. Data is provided as is and can contain mistakes: if you spot one, tell us on [GitHub](https://github.com/agil3b3ast/rankbydawn/issues).
