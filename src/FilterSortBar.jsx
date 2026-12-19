@@ -37,7 +37,7 @@ export default function FilterSortBar({ platforms, genres, years, onFilter, filt
           <input type="checkbox" checked={!!filters.notable} onChange={(e) => set('notable', e.target.checked)} /> Known games only
         </label>
         <span className="filter-count">
-          {num(resultCount)} games
+          {num(resultCount)} {resultCount === 1 ? 'game' : 'games'}
           {active > 0 && (
             <button className="filter-reset" onClick={() => { onFilter({ notable: filters.notable || defaults.notable }); searchQuery !== null && onSearch(''); }}>✕ Clear</button>
           )}

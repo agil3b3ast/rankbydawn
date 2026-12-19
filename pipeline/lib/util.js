@@ -10,7 +10,7 @@ export function normTitle(title) {
   if (!title) return '';
   let t = String(title)
     .replace(/[™®©℠]/g, '') // before NFKD, which would turn ™ into "TM"
-    .replace(/\s*\((?:pc|mac|steam|windows|switch|ps[45]|xbox[^)]*|early access|demo)\)\s*$/i, '')
+    .replace(/\s*\((?:pc|mac|steam|windows|switch|ps[45]|xbox[^)]*|early access|demo|(?:19|20)\d\d)\)\s*$/i, '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()

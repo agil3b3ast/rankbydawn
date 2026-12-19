@@ -102,7 +102,7 @@ export function MetricsPanel({ game, released }) {
         </div>
       )}
       <div className="stats-grid">
-        <Stat label="Best games of all time" value={ofTotal(m.rank?.overall, m.rank?.total)} hint="Among notable released games, by confidence-weighted score" />
+        <Stat label="Best games of all time" value={ofTotal(m.rank?.overall, m.rank?.total)} hint="Among released games with enough reviews; scores backed by few reviews are pulled towards average" />
         <Stat label={`Best of ${m.rank?.yearOf || ''}`} value={ofTotal(m.rank?.year, m.rank?.yearTotal)} />
         <Stat label={`Best ${m.rank?.genreName || ''} games`} value={ofTotal(m.rank?.genre, m.rank?.genreTotal)} />
         <Stat label="Played on Steam this week" value={chart && `#${chart.rank} most played`} hint={chart?.lastWeek ? `Last week: #${chart.lastWeek}` : 'New in the top 100'} />
@@ -124,8 +124,8 @@ export function CrackPanel({ crack }) {
   const c = CRACK_LABELS[crack.status] || CRACK_LABELS.unknown;
   let text;
   if (crack.status === 'cracked')
-    text = crack.daysToCrack === 0 ? `Cracked on release day (${fmtDate(crack.crackDate)}).` : `Cracked on ${fmtDate(crack.crackDate)}, ${num(crack.daysToCrack)} days after release.`;
-  else if (crack.status === 'uncracked') text = `No crack after ${num(crack.daysUncracked)} days on sale.${crack.note ? ` ${crack.note}.` : ''}`;
+    text = crack.daysToCrack === 0 ? `Cracked on release day (${fmtDate(crack.crackDate)}).` : crack.daysToCrack <= 1 ? `Cracked on ${fmtDate(crack.crackDate)}, at launch.` : `Cracked on ${fmtDate(crack.crackDate)}, ${num(crack.daysToCrack)} days after release.`;
+  else if (crack.status === 'uncracked') text = `No crack after ${num(crack.daysUncracked)} day${crack.daysUncracked === 1 ? '' : 's'} on sale.${crack.note ? ` ${crack.note}.` : ''}`;
   else if (crack.status === 'unreleased') text = crack.note ? `${crack.note}.` : 'The PC version is not out yet.';
   else text = `${crack.note || c.hint}.`;
   const drm = [crack.denuvo && 'Denuvo', crack.drm && !/denuvo/i.test(crack.drm) && crack.drm, crack.hypervisor && 'Hypervisor bypass only', crack.offlineActivation && 'Limited offline activations', crack.launcher && `Requires ${crack.launcher}`]

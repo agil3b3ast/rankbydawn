@@ -4,7 +4,10 @@ import GameCard from './GameCard';
 
 const monthKey = (g) => {
   if (!g.releaseDate || g.releaseDatePrecision === 'tba') return 'No release date yet';
-  if (g.releaseDatePrecision === 'year') return `Sometime in ${g.releaseDate.slice(0, 4)}`;
+  if (g.releaseDatePrecision === 'year')
+    return g.releaseDate.slice(0, 4) <= new Date().toISOString().slice(0, 4)
+      ? `Due in ${g.releaseDate.slice(0, 4)}, no date announced yet`
+      : `Sometime in ${g.releaseDate.slice(0, 4)}`;
   if (g.releaseDatePrecision === 'quarter') return `${releaseLabel(g.releaseDate, 'quarter')} (no exact date)`;
   const label = new Date(g.releaseDate + 'T00:00:00Z').toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   return g.releaseDatePrecision === 'month' ? `${label} (no exact date)` : label;

@@ -92,7 +92,8 @@ test('metrics blend critics and players, shrink sparse ratings and rank', () => 
   assert.ok(m.Masterpiece.critic >= 94 && m.Masterpiece.user >= 90);
   assert.ok(m.Masterpiece.confidence > 90);
   assert.equal(m.Masterpiece.rank.overall, 1);
-  assert.ok(m['Tiny Gem'].hub === 100 && m['Tiny Gem'].rankScore < m.Masterpiece.rankScore, 'few votes do not top the chart');
+  assert.equal(m['Tiny Gem'].hub, null, '3 votes are not enough for a score');
+  assert.ok(!m['Tiny Gem'].rank, 'few votes do not top the chart');
   assert.equal(m.Masterpiece.deal, Math.round((50 * m.Masterpiece.hub) / 100));
   assert.ok(m.Masterpiece.breakdown.some((b) => b.key === 'metacritic' && b.score === 96));
 });

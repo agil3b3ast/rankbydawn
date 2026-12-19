@@ -23,7 +23,7 @@ const HeroSection = ({ meta, totalGames, onSearch }) => {
             if (String(q).trim()) onSearch(String(q).trim());
           }}
         >
-          <input name="q" type="search" placeholder="Try “gta 6”, “elden ring”, “best rpg”…" aria-label="Search games" enterKeyHint="search" />
+          <input name="q" type="search" placeholder="Try “gta 6”, “elden ring”, “bg3”…" aria-label="Search games" enterKeyHint="search" />
           <button type="submit">Search</button>
         </form>
         <p className="hero-updated">

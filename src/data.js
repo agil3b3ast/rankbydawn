@@ -4,7 +4,9 @@
 const BASE = `${import.meta.env.BASE_URL}data/`;
 
 async function getJson(path) {
-  const res = await fetch(BASE + path, { cache: 'no-cache' });
+  // default cache mode: reuses the <link rel=preload> responses; the server sends no-cache
+  // for data files, so the browser still revalidates them on every visit
+  const res = await fetch(BASE + path);
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
   return res.json();
 }
@@ -13,7 +15,7 @@ async function getJson(path) {
 // plain entries ({ id, name, releaseDate, rating: { score, ... }, ... }).
 const LONG_KEYS = {
   h: 'hype', po: 'popularity', rs: 'rankScore', cf: 'conf', pp: 'pop', hi: 'hypeIdx', t: 'trend', ho: 'hot',
-  ch: 'chart', r: 'rank', k: 'crack', dv: 'denuvo', pr: 'price', dc: 'discount', gp: 'gamePass', a: 'isAAA', x: 'adult', ea: 'earlyAccess'
+  ch: 'chart', r: 'rank', k: 'crack', dv: 'denuvo', pr: 'price', dc: 'discount', gp: 'gamePass', a: 'isAAA', x: 'adult', ea: 'earlyAccess', rm: 'remake'
 };
 const PRECISION = { m: 'month', q: 'quarter', y: 'year', t: 'tba' };
 

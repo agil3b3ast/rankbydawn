@@ -1,5 +1,5 @@
 import React from 'react';
-import { releaseLabel, compact, yearOf } from './format';
+import { releaseLabel, compact } from './format';
 import { ScoreBadge, CrackBadge } from './Badges';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -35,8 +35,8 @@ const GameCard = ({ game, onClick }) => {
       <div className="card-body">
         <h3 className="card-title">{game.name}</h3>
         <p className="card-meta">
-          {!upcoming && yearOf(game.releaseDate) && <span className="card-year">{yearOf(game.releaseDate)}</span>}
           {game.earlyAccess === true && <span className="card-ea">Early access</span>}
+          {game.remake && <span className="card-ea">{game.remake}</span>}
           {genre && <span className="card-genre">{genre}</span>}
         </p>
         {game.platforms?.length > 0 && (

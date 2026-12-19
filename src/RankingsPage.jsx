@@ -23,7 +23,7 @@ function Row({ game, position, onClick }) {
       <span className={`rank-pos ${position <= 3 ? `top-${position}` : ''}`}>{position}</span>
       <img className="rank-thumb" src={game.image} alt="" loading="lazy" decoding="async" />
       <span className="rank-main">
-        <span className="rank-name">{game.name}</span>
+        <span className="rank-name">{game.name}{game.remake && <small className="card-ea rank-tag">{game.remake}</small>}</span>
         <span className="rank-sub">
           {yearOf(game.releaseDate)} · {game.genres.slice(0, 2).join(', ')} · {game.platforms.slice(0, 3).join(' · ')}
           {game.rank && game.rank !== position && <em> · #{num(game.rank)} all time</em>}

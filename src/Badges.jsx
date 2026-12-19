@@ -10,7 +10,7 @@ export function ScoreBadge({ score, conf, size = 'md', title }) {
   return (
     <span
       className={`score-badge ${scoreTier(score)} size-${size} ${low ? 'is-low' : ''}`}
-      title={title || `GameHub Score ${score}/100${conf != null ? ` · confidence ${conf}%` : ''}`}
+      title={title || `GameHub Score ${score}/100${conf != null ? (conf >= 85 ? ' · plenty of reviews' : conf >= 50 ? ' · a fair number of reviews' : ' · few reviews so far') : ''}`}
     >
       {score}
     </span>

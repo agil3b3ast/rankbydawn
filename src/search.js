@@ -6,7 +6,7 @@
 const ROMAN = Object.assign(Object.create(null), { ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10', xi: '11', xii: '12', xiii: '13', xvi: '16' });
 
 const ALIASES = Object.assign(Object.create(null), {
-  gta: 'grand theft auto', cod: 'call of duty', re: 'resident evil', ff: 'final fantasy', bg: 'baldurs gate',
+  gta: 'grand theft auto', fifa: 'ea sports fc', cod: 'call of duty', re: 'resident evil', ff: 'final fantasy', bg: 'baldurs gate',
   tlou: 'last of us', rdr: 'red dead redemption', mh: 'monster hunter', mhw: 'monster hunter world', botw: 'breath of the wild',
   totk: 'tears of the kingdom', ac: 'assassins creed', cs: 'counter strike', csgo: 'counter strike global offensive',
   lol: 'league of legends', wow: 'world of warcraft', fh: 'forza horizon', dbd: 'dead by daylight', nfs: 'need for speed',

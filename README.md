@@ -51,7 +51,7 @@ Ogni gioco ha un blocco `signals` (numeri grezzi di ogni fonte) da cui `pipeline
 | **Critica** | media pesata per numero di recensioni: Metacritic, OpenCritic (Top Critic Average), % consigliato OpenCritic (solo se manca il voto), critici IGDB (peso dimezzato). Serve almeno 5 recensioni |
 | **Giocatori** | Steam corretto con la formula SteamDB `p − (p − 0,5)·2^(−log10(voti+1))` (pochi voti positivi non bastano), voto utenti Metacritic, IGDB, RAWG, GameStatus, pesati per numero di voti |
 | **GameHub Score** | 50% critica + 50% giocatori (o solo quella disponibile) |
-| **Confidenza** | `1 − e^(−(voti + recensioni·12)/700)`; ×0,85 se c'è solo la critica o solo il pubblico |
+| **Confidenza** | `1 − e^(−(voti + recensioni·25)/700)` (recensioni fino a 150: un'esclusiva console con 190 recensioni non viene penalizzata per i pochi voti); ×0,85 se c'è solo la critica o solo il pubblico. Nessun voto prima dell'uscita o con meno di ~30 voti equivalenti |
 | **Classifica** | punteggio bayesiano `conf × score + (1 − conf) × 68`; entrano solo giochi conosciuti (≥300 voti o ≥8 recensioni) con confidenza ≥50: posizione assoluta, per anno e per genere |
 | **Di tendenza (subito, dal primo giorno)** | "caldo adesso" = posizioni IGDB di oggi (sta giocando, picco Steam, Twitch, più venduti) + classifica Steam più giocati; "trend" = attenzione × novità + scalata in classifica + crescita rispetto al giorno prima (non serve più una settimana di storico) |
 | **Più atteso** | wishlist, "vuole giocarlo" e follower, solo tra i giochi non ancora usciti |
@@ -80,7 +80,8 @@ Gli stati 🛡 e 🔑 sono *dedotti* e la scheda lo dice chiaramente.
 
 - Ricerca tollerante: abbreviazioni (`gta 6`, `bg3`, `tlou`, `cs2`), numeri romani, accenti, errori di battitura.
 - "Le mie piattaforme" (PC, PlayStation, Xbox, Switch, Mobile, Game Pass) salvate nel browser e applicate a tutte le pagine.
-- "Solo giochi conosciuti" attivo di default in In uscita/Usciti; giochi solo per adulti nascosti di default.
+- "Solo giochi conosciuti" attivo di default in In uscita/Usciti; giochi solo per adulti (tema IGDB "Erotic", ESRB AO, tag espliciti) nascosti di default.
+- Piattaforme da IGDB quando c'è (RAWG non distingue Switch da Switch 2); DLC ed espansioni elencati da RAWG come giochi vengono scartati.
 
 ## Messa online (una volta sola)
 

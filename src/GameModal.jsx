@@ -167,7 +167,7 @@ function ReleaseDates({ dates }) {
         {list.map((r) => (
           <li key={`${r.date}${r.kind}`}>
             <span className="rd-date">{releaseLabel(r.date, r.precision || 'day')}</span>
-            {r.kind && <span className="rd-kind">{r.kind}</span>}
+            {r.kind && <span className="rd-kind">{r.kind === 'Advanced access' ? 'Early access (premium editions)' : r.kind}</span>}
             <span className="rd-platforms">{r.platforms.join(', ')}</span>
           </li>
         ))}
@@ -280,7 +280,7 @@ function GameHead({ g, game }) {
           )}
           {(g.gamePass || []).map((l) => <span key={l} className="fact gp">{GAMEPASS_LABELS[l] || l}</span>)}
           {(ageRatings.PEGI || ageRatings.ESRB) && (
-            <span className="fact">🔞 {[ageRatings.PEGI && `PEGI ${ageRatings.PEGI}`, ageRatings.ESRB && `ESRB ${ageRatings.ESRB}`].filter(Boolean).join(' · ')}</span>
+            <span className="fact">{/18|^M$|AO/.test(`${ageRatings.PEGI || ''} ${ageRatings.ESRB || ''}`) ? '🔞' : '👪'} {[ageRatings.PEGI && `PEGI ${ageRatings.PEGI}`, ageRatings.ESRB && `ESRB ${ageRatings.ESRB}`].filter(Boolean).join(' · ')}</span>
           )}
           {c && crack.status !== 'n/a' && (
             <span className={`fact crack-fact ${c.className}`} title={c.hint}>{c.icon} {c.label}</span>

@@ -19,9 +19,11 @@ const normGenre = (g) => GENRE_MAP[g] || g;
 
 // most defining first: "Racing" says more about a game than "Adventure"
 const GENRE_PRIORITY = [
-  'MOBA', 'MMO', 'Fighting', 'Racing', 'Sports', 'Card & Board', 'Music & Rhythm', 'Visual Novel', 'Point & Click', 'Quiz',
-  'Pinball', 'Strategy', 'Simulation', 'RPG', 'Platformer', 'Shooter', 'Hack and Slash', 'Puzzle', 'Action-Adventure',
-  'Adventure', 'Action', 'Arcade', 'Indie', 'Casual', 'Family', 'Educational'
+  // the genre that best describes the game first: BG3 is an RPG before a strategy game,
+  // GTA is not a racing game, Minecraft is not an MMO
+  'Fighting', 'MOBA', 'Shooter', 'RPG', 'Platformer', 'Racing', 'Sports', 'Strategy', 'Simulation', 'Puzzle',
+  'Visual Novel', 'Card & Board', 'Music & Rhythm', 'Point & Click', 'Quiz', 'Pinball', 'MMO', 'Hack and Slash',
+  'Action-Adventure', 'Adventure', 'Action', 'Arcade', 'Indie', 'Casual', 'Family', 'Educational'
 ];
 const genreRank = (g) => { const i = GENRE_PRIORITY.indexOf(g); return i < 0 ? 99 : i; };
 
@@ -129,6 +131,10 @@ export function mergeCatalog(store, now = Date.now()) {
     indexTitle(rec.name, uid);
   }
 
+  // DLC and expansions IGDB knows about: RAWG lists many of them as games
+  const dlcNames = new Set();
+  for (const rec of Object.values(store.igdb)) for (const d of rec.dlcs || []) dlcNames.add(normTitle(d));
+
   // 2) RAWG: attach, or add notable games IGDB doesn't have
   for (const rec of Object.values(store.rawg)) {
     const match = findByTitle(rec.name, yearOf(rec.released));
@@ -140,6 +146,7 @@ export function mergeCatalog(store, now = Date.now()) {
     const released = rec.released ? Date.parse(rec.released) : null;
     const notable = rec.added >= 300 || (released && released > now - 60 * DAY && rec.added >= 10) || (rec.tba && rec.added >= 50);
     if (!notable || !rec.backgroundImage) continue;
+    if (dlcNames.has(normTitle(rec.name)) || /\b(dlc|soundtrack|season pass|expansion pass|demo|playtest|benchmark)\b/i.test(rec.name)) continue;
     const uid = `rawg-${rec.id}`;
     games.set(uid, { uid, rawg: rec });
     indexTitle(rec.name, uid);
@@ -266,8 +273,10 @@ function toUnified(w, steam, quick, steamId, store, now) {
   const name = igdb?.name || rawg?.name || gs?.title;
 
   let releaseDate = '', precision = 'tba';
+  // IGDB only lists alpha/beta/playtest rows: not released yet, whatever RAWG says
+  const igdbPlaytest = !!igdb && !igdb.first && (igdb.releaseDates || []).some((r) => /alpha|beta/i.test(r.kind || ''));
   if (igdb?.first) { releaseDate = unixToIso(igdb.first); precision = igdb.precision || 'day'; }
-  else if (rawg?.released && !rawg.tba) { releaseDate = rawg.released; precision = 'day'; }
+  else if (rawg?.released && !rawg.tba && !igdbPlaytest) { releaseDate = rawg.released; precision = 'day'; }
   else if (gs?.releaseDate) { releaseDate = gs.releaseDate; precision = 'day'; }
   // IGDB has no date (or only a year/TBA) but Steam says it is out: trust Steam
   const steamTs = quick?.releaseTs || null;
@@ -276,6 +285,8 @@ function toUnified(w, steam, quick, steamId, store, now) {
     releaseDate = unixToIso(steamTs);
     precision = 'day';
   }
+  // "31 December" far ahead is a year placeholder, not a date
+  if (precision === 'day' && releaseDate.endsWith('-12-31') && Date.parse(releaseDate) > now + 60 * DAY) precision = 'year';
   // Playable in early access while the 1.0 release is still ahead: for players it is out
   // (it has reviews, players and a price), so list it as released and keep the 1.0 date apart.
   let fullRelease = null;
@@ -330,7 +341,9 @@ function toUnified(w, steam, quick, steamId, store, now) {
 
   const genres = orderGenres(igdb?.genres, rawg?.genres, igdb?.themes);
   // GameStatus also tracks console games (emulation), so it only proves a PC version with a Steam id
-  const platforms = sortPlatforms([...(igdb?.platforms || []), ...(rawg?.platforms || []), ...(gs?.steamId || steamId ? ['PC'] : [])]);
+  // IGDB is authoritative when it has platforms: RAWG does not tell Switch from Switch 2
+  const basePlatforms = igdb?.platforms?.length ? igdb.platforms : rawg?.platforms || [];
+  const platforms = sortPlatforms([...basePlatforms.map(cleanPlatform), ...(gs?.steamId || steamId ? ['PC'] : [])]);
   const tags = uniq(rawg?.tags || []).filter((t) => !genres.includes(t)).slice(0, 12);
   // the PC release specifically (a console game may come to PC much later, or never)
   const igdbDates = igdb?.releaseDates || [];
@@ -425,6 +438,7 @@ function toUnified(w, steam, quick, steamId, store, now) {
     tags,
     themes: igdb?.themes || [],
     adult: isAdult(igdb, rawg),
+    remake: { 8: 'Remake', 9: 'Remaster', 10: 'Expanded edition', 11: 'Port' }[igdb?.gameType] || null,
     gameModes: igdb?.modes || [],
     perspectives: igdb?.perspectives || [],
     franchises: igdb?.franchises || [],
@@ -463,12 +477,24 @@ const CRACK_CODES = Object.fromEntries(['cracked', 'uncracked', 'drm-free', 'unr
  */
 // Adult-only (erotic) games are hidden from the home page and default lists.
 // Only strong signals count: plenty of mainstream games carry a "Nudity" tag.
-const ADULT_TAGS = new Set(['nsfw', 'hentai', 'porn', 'erotic', 'adult-game', 'sex-game', 'porn-game', 'for-adults-only', 'giantess-hentai']);
+const ADULT_TAGS = new Set(['hentai', 'porn', 'erotic', 'adult-game', 'sex-game', 'porn-game', 'for-adults-only', 'giantess-hentai']);
 export function isAdult(igdb, rawg) {
   if ((igdb?.themes || []).includes('Erotic')) return true;
-  if (/adults only/i.test(rawg?.esrb || '') || /^AO$/i.test(igdb?.ageRatings?.ESRB || '')) return true;
+  // RAWG's "Adults Only" is unreliable (Helldivers 2, Ghost of Yotei...): only the official ESRB AO counts
+  if (/^AO$/i.test(igdb?.ageRatings?.ESRB || '')) return true;
   return (rawg?.tags || []).some((t) => ADULT_TAGS.has(String(t).toLowerCase()));
 }
+
+// labels stored by older fetches ("XBOX", "NGC") → readable names
+const PLATFORM_FIX = {
+  XBOX: 'Xbox', NGC: 'GameCube', SFAM: 'SNES', famicom: 'NES', fds: 'Famicom Disk System', ZXS: 'ZX Spectrum', ACPC: 'Amstrad CPC',
+  'Apple][': 'Apple II', bbcmicro: 'BBC Micro', x1: 'Sharp X1', DC: 'Dreamcast', SMS: 'Master System', turbografx16: 'TurboGrafx-16',
+  Sega32: 'Sega 32X', NGage: 'N-Gage', neogeoaes: 'Neo Geo', neogeomvs: 'Neo Geo MVS', colecovision: 'ColecoVision',
+  intellivision: 'Intellivision', vectrex: 'Vectrex', virtualboy: 'Virtual Boy', sg1000: 'SG-1000', 'ti-99': 'TI-99/4A',
+  'vic-20': 'VIC-20', APCW: 'Amstrad PCW', cpet: 'Commodore PET', supergrafx: 'SuperGrafx', zod: 'Tapwave Zodiac',
+  blackberry: 'BlackBerry', 'G&W': 'Game & Watch', astrocade: 'Bally Astrocade', odyssey: 'Odyssey', MSX2: 'MSX2'
+};
+export const cleanPlatform = (p) => PLATFORM_FIX[p] || p;
 
 export function toIndexEntry(g) {
   const m = g.metrics || {};
@@ -502,6 +528,7 @@ export function toIndexEntry(g) {
   if (g.isAAA) e.isAAA = true;
   if (g.adult) e.adult = true;
   if (g.inEarlyAccess) e.ea = true;
+  if (g.remake) e.remake = g.remake;
   return e;
 }
 
@@ -510,7 +537,7 @@ export function toIndexEntry(g) {
 // index-entry shape, so the UI never sees the packed form.
 const PACK_KEYS = {
   hype: 'h', popularity: 'po', rankScore: 'rs', conf: 'cf', pop: 'pp', hypeIdx: 'hi', trend: 't', hot: 'ho',
-  chart: 'ch', rank: 'r', crack: 'k', denuvo: 'dv', price: 'pr', discount: 'dc', gamePass: 'gp', isAAA: 'a', adult: 'x', ea: 'ea'
+  chart: 'ch', rank: 'r', crack: 'k', denuvo: 'dv', price: 'pr', discount: 'dc', gamePass: 'gp', isAAA: 'a', adult: 'x', ea: 'ea', remake: 'rm'
 };
 const PRECISION_CODE = { month: 'm', quarter: 'q', year: 'y', tba: 't' };
 

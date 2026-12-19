@@ -15,7 +15,7 @@ const nameOf = (g) => {
 
 /** Games enough people know about: ranked, reviewed, followed, trending, on Game Pass or AAA. */
 export const isNotable = (g) =>
-  !!(g.rank || g.rating.count >= 25 || g.hype >= 3 || (g.hypeIdx ?? 0) >= 50 || (g.trend ?? 0) >= 50 || g.gamePass?.length || g.isAAA);
+  !!(g.rank || g.rating.count >= 25 || g.hype >= 3 || (g.hypeIdx ?? 0) >= 50 || (g.hot ?? 0) >= 70 || g.gamePass?.length || g.isAAA);
 
 /** Platform families for the "My platforms" preference. */
 export const PLATFORM_FAMILIES = {
@@ -51,15 +51,17 @@ export function filterGames(games, filter, searchQuery = '') {
 // Vague dates sort after the exact dates of the same period:
 // "March 2027" after 31 March, "Q1 2027" after March, "2027" after December.
 const VAGUE = { day: 0, month: 1, quarter: 2, year: 3 };
-const dateKey = (g) => (g.releaseDatePrecision === 'month' ? g.releaseDate.slice(0, 8) + '31' : g.releaseDate);
-const cmpDate = (a, b) => {
+// ascending (upcoming): a vague period counts from its end; descending (released): from its start
+const dateKey = (g, asc) => (g.releaseDatePrecision === 'month' && asc ? g.releaseDate.slice(0, 8) + '31' : g.releaseDate);
+const cmpDate = (a, b, asc = true) => {
   // TBA (empty date) always sorts last in ascending order
   if (!a.releaseDate && !b.releaseDate) return 0;
   if (!a.releaseDate) return 1;
   if (!b.releaseDate) return -1;
-  const ka = dateKey(a);
-  const kb = dateKey(b);
-  return ka < kb ? -1 : ka > kb ? 1 : (VAGUE[a.releaseDatePrecision] || 0) - (VAGUE[b.releaseDatePrecision] || 0);
+  const ka = dateKey(a, asc);
+  const kb = dateKey(b, asc);
+  // same key: exact dates before vague ones, in both directions
+  return ka < kb ? -1 : ka > kb ? 1 : ((VAGUE[a.releaseDatePrecision] || 0) - (VAGUE[b.releaseDatePrecision] || 0)) * (asc ? 1 : -1);
 };
 
 export const SORTS = {
@@ -79,8 +81,8 @@ export function sortGames(games, sortField, dir = 'desc') {
   const sign = dir === 'asc' ? 1 : -1;
   const by = {
     name: (a, b) => a.name.localeCompare(b.name),
-    releaseDate: (a, b) => cmpDate(a, b) * sign || b.popularity - a.popularity,
-    score: (a, b) => rankScoreOf(b) - rankScoreOf(a),
+    releaseDate: (a, b) => cmpDate(a, b, sign > 0) * sign || b.popularity - a.popularity,
+    score: (a, b) => rankScoreOf(b) - rankScoreOf(a) || (a.rank || 1e9) - (b.rank || 1e9),
     critic: (a, b) => (b.rating.critic ?? -1) - (a.rating.critic ?? -1) || rankScoreOf(b) - rankScoreOf(a),
     user: (a, b) => (b.rating.user ?? -1) - (a.rating.user ?? -1) || b.rating.count - a.rating.count,
     popularity: (a, b) => b.popularity - a.popularity,

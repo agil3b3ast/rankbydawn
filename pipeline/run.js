@@ -112,12 +112,28 @@ function metacriticCandidates(games) {
         year: Number(g.releaseDate.slice(0, 4)),
         urlSlug: slugFromUrl(g.links?.metacritic),
         recent: age < 120,
-        priority: g.metrics.engagement * (age < 120 ? 20 : 1)
+        // attention across platforms (not only Steam reviews, or console games never get their turn),
+        // boosted for recent games and for games we have no critic score for yet
+        priority: ((g.metrics.hot || 0) * 10 + (g.metrics.popularity || 0) * 5 + Math.log10(1 + g.metrics.engagement)) *
+          (age < 120 ? 3 : 1) * (g.signals?.metacritic == null ? 3 : 1)
       };
     });
 }
 
-const TOP_INDEX_SIZE = 4000;
+const TOP_INDEX_SIZE = 1200;
+const isoIn = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+/** Candidates for the home page sections (src/FeaturedPage.jsx), so it can render from the small index. */
+function inHomeIndex(e, deals) {
+  const today = isoIn(0);
+  const out = e.releaseDate && e.releaseDate <= today;
+  if ((e.trend ?? 0) >= 97 || (e.hot ?? 0) >= 97 || e.chart) return true; // trending, most played
+  if (!out) return (e.hypeIdx ?? 0) >= 92 || (e.releaseDate && e.releaseDate <= isoIn(15) && ((e.hypeIdx ?? 0) >= 50 || e.hype >= 3));
+  if (e.releaseDate >= isoIn(-31) && ((e.hot ?? 0) >= 60 || e.rating.count >= 50)) return true; // new releases
+  if (e.rank && e.rank <= 800) return true; // best of the year / all time
+  if (e.rank && e.rating.score >= 85 && (e.pop ?? 100) < 60) return true; // hidden gems
+  if (deals.has(e.id)) return true; // great games on sale
+  return (e.gamePass || []).some((l) => l === 'recentlyAdded' || l === 'comingSoon');
+}
 
 function writeSite(games, store) {
   const gamesDir = path.join(SITE_DIR, 'games');
@@ -131,7 +147,13 @@ function writeSite(games, store) {
   fs.writeFileSync(path.join(SITE_DIR, 'index.json'), JSON.stringify(packIndex(index)));
   // A small first-paint index: the games people are most likely to look for.
   // The browser shows these at once and swaps in the full catalogue when it arrives.
-  const top = index.filter((e, i) => i < TOP_INDEX_SIZE || (e.trend ?? 0) >= 85 || (e.hot ?? 0) >= 85 || (e.hypeIdx ?? 0) >= 70 || (e.rank && e.rank <= 2000));
+  const deals = new Set(
+    index.filter((e) => e.discount >= 25 && e.rank && e.rating.score >= 75)
+      .sort((a, b) => b.discount * b.rating.score - a.discount * a.rating.score)
+      .slice(0, 150)
+      .map((e) => e.id)
+  );
+  const top = index.filter((e, i) => i < TOP_INDEX_SIZE || inHomeIndex(e, deals));
   fs.writeFileSync(path.join(SITE_DIR, 'index-top.json'), JSON.stringify(packIndex(top)));
 
   const bySource = {};

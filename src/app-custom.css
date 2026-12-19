@@ -615,3 +615,11 @@ body { background: radial-gradient(1200px 600px at 10% -10%, #3b1a8a55, transpar
   .game-head .game-summary { margin-top: 12px; }
 }
 .card-ea { font-size: .72em; font-weight: 700; color: #ffd166; border: 1px solid #ffd16666; border-radius: 6px; padding: 0 5px; margin-right: 6px; }
+/* phones: the navbar already has search; keep the hero to a headline so games show above the fold */
+@media (max-width: 600px) {
+  .hero-compact { padding: 14px 0 10px; }
+  .hero-compact .hero-section-title { font-size: 1.35rem; margin-bottom: 4px; }
+  .hero-compact .hero-section-subtitle, .hero-compact .hero-search { display: none; }
+  .hero-compact .hero-updated { font-size: .78rem; margin: 0; }
+}
+.rank-tag { margin-left: 8px; vertical-align: middle; }

@@ -131,8 +131,12 @@ export function computeMetrics(games, store, now = Date.now()) {
       [s.gsUser, s.gsUser != null ? 20 : 0]
     ]);
     const votes = s.steamCount + s.igdbUserCount + s.rawgCount + s.mcUserCount;
-    const hub = critic != null && user != null ? 0.5 * critic + 0.5 * user : critic ?? user;
-    const evidence = votes + Math.min(criticReviews, 100) * 12;
+    // A professional review weighs like ~25 player votes: console exclusives have few
+    // Steam-style votes but hundreds of reviews, and must not be shrunk towards the prior.
+    const evidence = votes + Math.min(criticReviews, 150) * 25;
+    const releasedNow = !!g.releaseDate && g.releaseDate <= today;
+    // no verdict before release, nor from a handful of votes
+    const hub = !releasedNow || evidence < 30 ? null : critic != null && user != null ? 0.5 * critic + 0.5 * user : critic ?? user;
     const confidence = hub == null ? 0 : (1 - Math.exp(-evidence / 700)) * (critic != null && user != null ? 1 : ONE_SIDED);
     const notable = votes >= 300 || criticReviews >= 8;
     const rankScore = hub == null ? null : confidence * hub + (1 - confidence) * PRIOR;
@@ -156,8 +160,8 @@ export function computeMetrics(games, store, now = Date.now()) {
 
     g.metrics = {
       hub: round(hub),
-      critic: round(critic),
-      user: round(user),
+      critic: releasedNow ? round(critic) : null,
+      user: releasedNow && evidence >= 30 ? round(user) : null,
       votes,
       criticReviews: critic != null ? criticReviews : 0,
       notable,
