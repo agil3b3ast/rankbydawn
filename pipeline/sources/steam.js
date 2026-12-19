@@ -1,0 +1,168 @@
+// Steam Store public endpoints (no key): appdetails + appreviews.
+// Steam tolerates roughly 200 requests / 5 minutes per IP, so we space calls
+// 1.6 s apart and refresh a bounded, prioritised batch on each run.
+
+import { fetchJson, rateLimiter, HttpError } from '../lib/http.js';
+import { stripHtml, uniq } from '../lib/util.js';
+
+const limit = rateLimiter(1600);      // store.steampowered.com (~200 req / 5 min)
+const quickLimit = rateLimiter(1000); // api.steampowered.com
+const DAY = 86400000;
+
+function normalizeDetails(id, d) {
+  const movies = (d.movies || []).slice(0, 4).map((m) => ({
+    name: m.name || '',
+    thumb: m.thumbnail || '',
+    mp4: m.mp4?.max || m.mp4?.['480'] || null,
+    webm: m.webm?.max || m.webm?.['480'] || null,
+    hls: m.hls_h264 || null
+  })).filter((m) => m.mp4 || m.webm || m.hls);
+
+  return {
+    id,
+    ok: true,
+    name: d.name,
+    type: d.type,
+    shortDescription: stripHtml(d.short_description || ''),
+    about: stripHtml(d.about_the_game || d.detailed_description || '').slice(0, 6000),
+    headerImage: d.header_image || '',
+    capsule: d.capsule_imagev5 || d.capsule_image || '',
+    background: d.background_raw || d.background || '',
+    screenshots: (d.screenshots || []).slice(0, 12).map((s) => s.path_full).filter(Boolean),
+    movies,
+    isFree: !!d.is_free,
+    price: d.price_overview
+      ? { final: d.price_overview.final_formatted, initial: d.price_overview.initial_formatted, discount: d.price_overview.discount_percent || 0, currency: d.price_overview.currency }
+      : null,
+    metacritic: d.metacritic ? { score: d.metacritic.score, url: d.metacritic.url } : null,
+    comingSoon: !!d.release_date?.coming_soon,
+    releaseDateText: d.release_date?.date || '',
+    genres: uniq((d.genres || []).map((g) => g.description)),
+    categories: uniq((d.categories || []).map((c) => c.description)),
+    developers: d.developers || [],
+    publishers: d.publishers || [],
+    platforms: Object.entries(d.platforms || {}).filter(([, v]) => v).map(([k]) => ({ windows: 'PC', mac: 'Mac', linux: 'Linux' }[k])),
+    recommendations: d.recommendations?.total || 0,
+    website: d.website || null,
+    controllerSupport: d.controller_support || null,
+    requiredAge: Number(d.required_age) || 0
+  };
+}
+
+async function fetchDetails(id) {
+  const json = await limit(() => fetchJson(`https://store.steampowered.com/api/appdetails?appids=${id}&cc=us&l=english`));
+  const entry = json?.[id];
+  if (!entry?.success || !entry.data) return { id, ok: false };
+  return normalizeDetails(id, entry.data);
+}
+
+/**
+ * Bulk refresh through the official IStoreBrowseService (no key, 100 apps per
+ * call): review summary, price/discount and release status for every app.
+ */
+async function fetchQuickBatch(ids) {
+  const input = {
+    ids: ids.map((appid) => ({ appid })),
+    context: { language: 'english', country_code: 'US' },
+    data_request: { include_reviews: true, include_release: true, include_all_purchase_options: true }
+  };
+  const json = await quickLimit(() =>
+    fetchJson(`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`)
+  );
+  const out = {};
+  for (const it of json?.response?.store_items || []) {
+    if (!it.appid) continue;
+    if (it.success !== 1) { out[it.appid] = { ok: false, fetchedAt: Date.now() }; continue; }
+    const r = it.reviews?.summary_filtered;
+    const p = it.best_purchase_option;
+    out[it.appid] = {
+      ok: true,
+      name: it.name,
+      reviews: r?.review_count ? { label: r.review_score_label || '', total: r.review_count, percent: r.percent_positive } : null,
+      price: p?.formatted_final_price || null,
+      originalPrice: p?.formatted_original_price || null,
+      discount: p?.discount_pct || 0,
+      isFree: !!it.is_free,
+      comingSoon: !!it.release?.is_coming_soon,
+      releaseTs: it.release?.steam_release_date || null,
+      fetchedAt: Date.now()
+    };
+  }
+  return out;
+}
+
+/** How long a Steam record stays fresh, based on how "hot" the game is. */
+function maxAgeMs(releaseIso) {
+  if (!releaseIso) return 7 * DAY;
+  const delta = Date.now() - Date.parse(releaseIso);
+  if (delta < -90 * DAY) return 7 * DAY;     // far future
+  if (delta < 60 * DAY) return 2 * DAY;      // upcoming soon / just out
+  if (delta < 365 * DAY) return 14 * DAY;
+  return 45 * DAY;
+}
+
+/**
+ * @param {object} store
+ * @param {Array<{steamId:number, priority:number, releaseDate:string}>} candidates
+ * @param {{max:number, log?:Function}} cfg
+ */
+export async function updateSteam(store, candidates, cfg) {
+  const log = cfg.log || console.log;
+  const deadline = cfg.deadline || Infinity;
+
+  // 1) quick bulk refresh of reviews/prices for every known app
+  const allIds = [...new Set(candidates.map((c) => c.steamId).filter(Boolean))];
+  let quickOk = 0;
+  for (let i = 0; i < allIds.length; i += 100) {
+    if (Date.now() > deadline) break;
+    try {
+      const batch = await fetchQuickBatch(allIds.slice(i, i + 100));
+      for (const [id, q] of Object.entries(batch)) {
+        store.steam[id] = { ...(store.steam[id] || { id: Number(id) }), quick: q };
+        if (q.ok) quickOk++;
+      }
+    } catch (err) {
+      log(`Steam: bulk batch failed: ${err.message}`);
+    }
+  }
+  log(`Steam: bulk refresh ${quickOk}/${allIds.length} apps (reviews, prices)`);
+
+  // 2) rich details (description, screenshots, trailers) for a prioritised subset
+  const now = Date.now();
+  const due = candidates
+    .filter((c) => c.steamId && store.steam[c.steamId]?.quick?.ok !== false)
+    .filter((c) => {
+      const rec = store.steam[c.steamId];
+      if (!rec?.fetchedAt) return true;
+      return now - rec.fetchedAt > maxAgeMs(c.releaseDate) * (rec.ok ? 1 : 4);
+    })
+    .sort((a, b) => {
+      const na = store.steam[a.steamId]?.fetchedAt ? 0 : 1;
+      const nb = store.steam[b.steamId]?.fetchedAt ? 0 : 1;
+      return nb - na || b.priority - a.priority; // never-fetched first, then priority
+    })
+    .slice(0, cfg.max);
+
+  log(`Steam: ${due.length} apps due for details (of ${candidates.length}), budget ${cfg.max}`);
+  let ok = 0, failed = 0, blocked = false;
+
+  for (const c of due) {
+    if (Date.now() > deadline) { log('Steam: time budget reached, continuing next run'); break; }
+    try {
+      const rec = await fetchDetails(c.steamId);
+      rec.fetchedAt = Date.now();
+      store.steam[c.steamId] = { ...rec, quick: store.steam[c.steamId]?.quick };
+      ok++;
+    } catch (err) {
+      failed++;
+      if (err instanceof HttpError && (err.status === 429 || err.status === 403)) {
+        log(`Steam: rate limited (${err.status}) — stopping early, will resume next run`);
+        blocked = true;
+        break;
+      }
+    }
+    if ((ok + failed) % 100 === 0) log(`Steam: details ${ok + failed}/${due.length}`);
+  }
+  log(`Steam: ${ok} details updated, ${failed} failed`);
+  return { status: blocked ? 'partial' : 'ok', bulk: quickOk, updated: ok, failed };
+}

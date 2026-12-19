@@ -1,0 +1,27 @@
+{
+  "name": "gamehub",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Self-updating video game catalog (IGDB + RAWG + Steam + GameStatus + Game Pass) deployed as a static site",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "update": "node pipeline/run.js",
+    "update:offline": "node pipeline/run.js --no-fetch",
+    "test": "node --test pipeline/test/*.test.js"
+  },
+  "dependencies": {
+    "bulma": "^1.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^5.4.11"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
