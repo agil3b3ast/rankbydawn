@@ -11,3 +11,7 @@ public/data/
 *.key
 *.session
 *.sqlite
+
+# optional private ranking module checked out by CI
+model-code/
+model-state/

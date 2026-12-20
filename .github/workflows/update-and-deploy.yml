@@ -25,6 +25,13 @@ jobs:
     permissions:
       contents: write # push the database to the `data` branch (deploy rights stay in the deploy job)
       pages: read # configure-pages reads the Pages settings
+    env:
+      # optional ranking module kept in two separate repositories: its code (read-only key
+      # MODEL_DEPLOY_KEY, variable MODEL_REPO) and its own history (write key MODEL_STATE_KEY,
+      # variable MODEL_STATE_REPO). Without them the site is built exactly as usual.
+      HAS_MODEL: ${{ secrets.MODEL_DEPLOY_KEY != '' && secrets.MODEL_STATE_KEY != '' && vars.MODEL_REPO != '' && vars.MODEL_STATE_REPO != '' }}
+      # it runs on the daily update only (not on rebuilds), after the site data are written
+      RUN_MODEL: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.fetch) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -38,12 +45,11 @@ jobs:
       - run: npm ci --ignore-scripts
 
       - name: Restore database from the data branch
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # the repository is public: read without a token, so no credential sits in data-store/.git
           if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
             git clone --quiet --depth 1 --branch data \
-              "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data-store
+              "https://github.com/${GITHUB_REPOSITORY}.git" data-store
             ls -la data-store
           else
             echo "No data branch yet: first run will bootstrap the database"
@@ -90,6 +96,62 @@ jobs:
           git add -A
           git commit -q -m "catalog $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+
+      - name: Get the ranking module
+        id: model
+        if: env.HAS_MODEL == 'true' && env.RUN_MODEL == 'true'
+        continue-on-error: true # a missing module never blocks the site
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ vars.MODEL_REPO }}
+          ssh-key: ${{ secrets.MODEL_DEPLOY_KEY }}
+          persist-credentials: false
+          path: model-code
+          fetch-depth: 1
+
+      - name: Get the ranking module's history
+        id: modelstate
+        if: steps.model.outcome == 'success'
+        continue-on-error: true
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ vars.MODEL_STATE_REPO }}
+          ssh-key: ${{ secrets.MODEL_STATE_KEY }}
+          persist-credentials: false
+          path: model-state
+          fetch-depth: 1
+
+      - name: Run the ranking module
+        if: steps.modelstate.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 20
+        env:
+          MODEL_DIR: model-code
+          MODEL_STATE_DIR: model-state
+        run: node --max-old-space-size=6144 pipeline/model-step.js
+
+      - name: Save the ranking module's history
+        if: steps.modelstate.outcome == 'success'
+        continue-on-error: true
+        env:
+          STATE_KEY: ${{ secrets.MODEL_STATE_KEY }}
+        run: |
+          cd model-state
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to save"; exit 0; fi
+          git commit -q -m "daily $(date -u +%Y-%m-%d)"
+          umask 077
+          kd=$(mktemp -d); trap 'rm -rf "$kd"' EXIT
+          printf '%s\n' "$STATE_KEY" > "$kd/key"
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$kd/known_hosts"
+          GIT_SSH_COMMAND="ssh -i $kd/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$kd/known_hosts -o StrictHostKeyChecking=yes" \
+            git push -q origin HEAD
+
+      - name: Remove the ranking module before the build
+        if: always()
+        run: rm -rf model-code model-state
 
       # GitHub disables scheduled workflows after 60 days without commits.
       - name: Keep the daily schedule alive
